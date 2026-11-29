@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main, dev-0.3]
+    branches: ["**"]   # every branch (rule: the CI runs on any branch, test branches included)
   pull_request:
 permissions:
   contents: read

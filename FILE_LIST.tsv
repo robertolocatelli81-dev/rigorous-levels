@@ -5,7 +5,7 @@
 # in imports, Apache-2.0 header, docstrings and comments translated to English, unused functions removed, tests
 # of the certificate module removed (see the commit message). check_tree.py, LICENSE and SECURITY.md are adapted
 # from the author's pq-scitt repository and listed as new.
-.github/workflows/ci.yml	ac7c0aab4d9cc3b84bc1c231da69e5c61ef23500bf812ac443a26d4f18416e60	new	-
+.github/workflows/ci.yml	5288e776a78c466385ff33f3b1d45da083c4208513ee1ec39b07223eea0284b5	new	-
 .gitignore	38aa872843f05008de09056f5acb78835d8a8c9b21bc68854ec2f78b8c86fb07	new	-
 CONTRIBUTING.md	4caa3a929fea743a4cd4c0a9add1fe4950fb8bd7a69e2cb96f6e44b7433d58bc	new	-
 LICENSE	cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30	new	-
