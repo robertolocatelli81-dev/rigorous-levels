@@ -14,7 +14,8 @@ Issues and pull requests are welcome. Security problems: see `SECURITY.md` (priv
    positive control: an input it must refuse.
 4. **Only measured sentences** in README, docstrings and commit messages. If a number is quoted, say how it was
    measured and on what date.
-5. **The file list is closed.** `FILE_LIST.tsv` lists every file with its sha256; `python check_tree.py` fails on any
+5. **The file list is closed.** `FILE_LIST.tsv` lists every file, with its sha256 except the workflows that Dependabot updates (`.github/workflows/*.yml`,
+   kind `managed`, `-` instead of a sha256; refused on any other path); `python check_tree.py` fails on any
    file not listed, any import outside the standard library, the listed modules and a closed set of third-party
    packages (numpy, scipy, python-flint, sympy, mpmath, scqubits and the optional port packages listed in
    `check_tree.py`), and any secret found by gitleaks. A pull request that
