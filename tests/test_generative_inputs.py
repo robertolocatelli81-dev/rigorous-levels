@@ -119,7 +119,7 @@ class TestRotorFamily(_Generative, unittest.TestCase):
 
 @unittest.skipUnless(FLINT, "python-flint absent")
 class TestSphereMoleculeMathieuFluxonium(_Generative, unittest.TestCase):
-    OK_EXC = (GI.OutOfDomain, TypeError)
+    OK_EXC = (MP.OutOfDomain, TypeError)                  # the same class; GI exists only with python-flint
 
     @property
     def SPEC(self):

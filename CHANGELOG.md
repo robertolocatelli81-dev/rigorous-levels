@@ -4,6 +4,32 @@ All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2
 released. 0.3.1 is dated 2026-11-22, the day its version number was set; it is released when the tag `v0.3.1` has its
 GitHub release.
 
+## Unreleased
+
+### The host watchdog's peak is the run's own, not the host's (2026-12-04)
+
+`isolation.run_watched` (the memory cap of the sandbox-exec engine) read the peak after the exit from `wait4` on the
+process it started. On Linux that peak starts at the resident size of the process that forked it, the host: measured
+here on Python 3.11, a host holding 300 MiB made `python -c pass` give "memory: peak 366 MiB resident over the mem_mib
+cap of 200 MiB". A big host refused small runs; nothing over the cap was let through. On macOS, where this engine
+runs, the same was not measured. Now a small launcher (`python -I -S`) starts the command, waits for it and writes its
+`wait4` peak to a pipe the command does not inherit; its exit code or signal becomes the launcher's. The launcher's
+own resident size (about 10 MiB) remains a floor of the peak and is counted in the sampled group. No report (the
+launcher killed, or the command not found: exit 127) gives "memory: no peak reported by the launcher (host watchdog)".
+Tests: the same run under a 300 MiB host is accepted, a short peak that no sample sees is still caught from the
+report, a signal is passed on, a missing command is refused. Mutant: a launcher that reports 0 fails the test.
+
+### Tests that could not fail, or failed for the machine (2026-12-04)
+
+- `test_stdout_illimitato_non_entra_in_memoria` compared the peak before and after; after an earlier test had
+  raised the peak, the difference was 0 whatever happened (measured: 300 MiB allocated after a 400 MiB peak, delta 0).
+  On Linux the peak is now reset first (`/proc/self/clear_refs`) and read from `VmHWM`; same case, delta 299 MiB.
+- `test_s2_scrittura_e_home_bloccate` failed where the user site-packages is under the home: bwrap creates that path
+  inside its `/home` tmpfs, so the home is listable though none of its files is there. The test no longer mounts a
+  site-packages under the home (this port needs none). Mutant: the real home bound read-only makes it fail.
+- `test_generative_inputs` did not load without python-flint (`GI` used in a class body); it uses
+  `MP.OutOfDomain`, the same class.
+
 ## 0.3.1 — 2026-11-22
 
 Defects of the multiport's isolation corrected (below). The public API (`rigorous_levels.__all__`), the request and

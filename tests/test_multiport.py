@@ -131,6 +131,14 @@ def _win_missing():
     raise MP.SandboxMissing("appcontainer: Windows API unavailable (test)")
 
 
+def _reset_peak():
+    """Linux: VmHWM from here on (echo 5 > clear_refs); elsewhere the peak keeps earlier tests, so a delta of 0 may hide
+    growth there."""
+    if sys.platform.startswith("linux"):
+        with open("/proc/self/clear_refs", "w", encoding="ascii") as f:
+            f.write("5")
+
+
 def _peak_rss_bytes():
     """Peak resident size of this process: ru_maxrss (KiB on Linux, bytes on macOS) or PeakWorkingSetSize (Windows)."""
     if os.name == "nt":
@@ -151,6 +159,9 @@ def _peak_rss_bytes():
         if not gpmi(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
             raise OSError("GetProcessMemoryInfo failed")
         return c.PeakWorkingSetSize
+    if sys.platform.startswith("linux"):                # VmHWM: reset by _reset_peak, so "after - before" can fail
+        with open("/proc/self/status", encoding="ascii") as f:
+            return int(next(x for x in f if x.startswith("VmHWM:")).split()[1]) * 1024
     import resource
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return peak if sys.platform == "darwin" else peak * 1024
@@ -296,7 +307,10 @@ class _SandboxTests:
         fuori = tempfile.mkdtemp(prefix="rigorous_levels_fuori_")
         target = os.path.join(fuori, "scritto_dal_solutore.txt")
         real_home = os.path.expanduser("~")
-        r = request("test_write", truncation={"path": target, "real_home": real_home})
+        # a site-packages under the home (user site) makes bwrap create the home's path inside its /home tmpfs, with
+        # only that branch in it: listable, so "visible", though no file of the real home is; this port needs none
+        sp = tuple(p for p in SITE if not p.startswith(real_home + os.sep))
+        r = request("test_write", truncation={"path": target, "real_home": real_home}, site_packages=sp)
         diretto = runner_direct(r)                           # check positivo: fuori dalla sandbox scrive
         self.assertIn(f"WRITTEN {target}", diretto["reason"])
         self.assertTrue(os.path.exists(target))
@@ -404,6 +418,7 @@ class _SandboxTests:
 
 
     def test_stdout_illimitato_non_entra_in_memoria(self):
+        _reset_peak()
         prima = _peak_rss_bytes()
         u = self.run_port(request("test_hostile", truncation={"mode": "stdout", "mib": 300}))
         dopo = _peak_rss_bytes()
@@ -774,6 +789,20 @@ class TestCI20261112Watchdog(unittest.TestCase):
             self.assertEqual((rc, to, why), (0, False, ""))                  # positive control: under the cap
             rc, to, why = isolation.run_watched([sys.executable, "-c", "import time; time.sleep(30)"], 1, err, {}, 0, [d])
             self.assertEqual((rc, to, why), (None, True, ""))
+            from unittest import mock
+            with mock.patch.object(isolation, "WATCH_INTERVAL", 5):      # no sample sees the peak: only the exit report
+                rc, to, why = isolation.run_watched([sys.executable, "-c", peak], 30, err, {}, 128 << 20, [d])
+            self.assertRegex(why, r"^memory: peak \d+ MiB resident over the mem_mib cap of 128 MiB \(host watchdog\)$")
+            host = bytearray(300 << 20)                                   # a big host: its size is not the child's peak
+            host[::4096] = b"1" * len(host[::4096])
+            rc, to, why = isolation.run_watched([sys.executable, "-c", "pass"], 30, err, {}, 200 << 20, [d])
+            del host
+            self.assertEqual((rc, to, why), (0, False, ""))               # was "memory: peak 366 MiB" (2026-12-04)
+            rc, to, why = isolation.run_watched([sys.executable, "-c", "import os; os.kill(os.getpid(), 15)"], 30, err,
+                                                {}, 200 << 20, [d])
+            self.assertEqual((rc, to, why), (-15, False, ""))              # the launcher passes the signal on
+            rc, to, why = isolation.run_watched([os.path.join(d, "missing")], 30, err, {}, 200 << 20, [d])
+            self.assertEqual((rc, why), (127, "memory: no peak reported by the launcher (host watchdog)"))
         finally:
             shutil.rmtree(d, ignore_errors=True)
 

@@ -210,26 +210,54 @@ def _kill_group(pgid: int) -> None:
         pass
 
 
+# argv: report fd, then the command. Its wait4 peak goes to the fd (not inherited by the command); its exit code or
+# signal becomes the launcher's own. Spawn failure: exit 127, nothing reported.
+_LAUNCHER = """import os, signal, sys
+w = int(sys.argv[1])
+os.set_inheritable(w, False)
+try:
+    pid = os.posix_spawnp(sys.argv[2], sys.argv[2:], os.environ)
+except OSError as e:
+    sys.stderr.write(f"launcher: {e}\\n")
+    os._exit(127)
+_, st, ru = os.wait4(pid, 0)
+os.write(w, str(ru.ru_maxrss).encode())
+os.close(w)
+if os.WIFSIGNALED(st):
+    signal.signal(os.WTERMSIG(st), signal.SIG_DFL)
+    os.kill(os.getpid(), os.WTERMSIG(st))
+os._exit(os.waitstatus_to_exitcode(st) & 0xFF)
+"""
+
+
 def run_watched(cmd: List[str], timeout: float, stderr_path: str, env: Dict[str, str], mem_bytes: int,
                 disk_paths: List[str]) -> Tuple[Optional[int], bool, str]:
     """POSIX: runs `cmd` in a new session and samples it every WATCH_INTERVAL s: resident memory of its process group
     over `mem_bytes` (0 = not watched), or the writable places over the disk caps, kill the whole group; after the exit
     the peak resident size (wait4) and the disk are checked again, so a short peak or a file left behind is still
-    caught. Returns (return code or None, timed_out, reason of the cap exceeded or "")."""
+    caught. Returns (return code or None, timed_out, reason of the cap exceeded or "").
+    The peak comes from a small launcher (_LAUNCHER) that spawns `cmd` and reports its wait4 peak: the ru_maxrss of a
+    process forked from this one starts at this process's resident size (measured 2026-12-04, Linux: a 300 MiB host
+    made `python -c pass` read 330 MiB), so a big host refused small runs. The launcher's own ~10 MiB stays as a floor
+    of the peak and in the sampled group."""
     sampler = _memory_sampler() if mem_bytes else None
     base = _tree_usage(disk_paths)
-    with open(stderr_path, "wb") as ferr:
-        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=ferr, env=env,
-                             start_new_session=True)
+    rfd, wfd = os.pipe()
+    try:
+        with open(stderr_path, "wb") as ferr:
+            p = subprocess.Popen([sys.executable, "-I", "-S", "-c", _LAUNCHER, str(wfd), *cmd], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=ferr, env=env, start_new_session=True,
+                                 pass_fds=(wfd,))
+    finally:
+        os.close(wfd)
     deadline = time.monotonic() + timeout
     reason, timed_out, rc, peak = "", False, None, 0
     try:
         while True:
-            pid, status, ru = os.wait4(p.pid, os.WNOHANG)
+            pid, status = os.waitpid(p.pid, os.WNOHANG)
             if pid == p.pid:
                 rc = os.waitstatus_to_exitcode(status)
                 p.returncode = rc
-                peak = ru.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
                 break
             if not reason and not timed_out:
                 if sampler is not None:
@@ -248,6 +276,12 @@ def run_watched(cmd: List[str], timeout: float, stderr_path: str, env: Dict[str,
         if p.returncode is None:
             p.kill()
             p.wait()
+        report = os.read(rfd, 64)
+        os.close(rfd)
+    if not reason and sampler is not None:
+        if not report.isdigit():                 # launcher killed or failed: no peak, no pass (fail-closed)
+            return (None if timed_out else rc), timed_out, "memory: no peak reported by the launcher (host watchdog)"
+        peak = int(report) * (1 if sys.platform == "darwin" else 1024)
     if not reason and sampler is not None and peak > mem_bytes:
         reason = f"memory: peak {peak >> 20} MiB resident over the mem_mib cap of {mem_bytes >> 20} MiB (host watchdog)"
     reason = reason or disk_reason(disk_paths, base)
