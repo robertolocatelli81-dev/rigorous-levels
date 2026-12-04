@@ -210,21 +210,31 @@ def _kill_group(pgid: int) -> None:
         pass
 
 
-# argv: report fd, then the command. Its wait4 peak goes to the fd (not inherited by the command); its exit code or
-# signal becomes the launcher's own. Spawn failure: exit 127, nothing reported.
+# argv: report fd, number of environment entries, the entries (KEY=value), then the command. Its wait4 peak goes to the
+# fd (not inherited by the command); its exit code or signal becomes the launcher's own. Spawn failure: "spawn" on the
+# fd, exit 127. The environment is given entry by entry because Python adds to its own (LC_CTYPE=C.UTF-8 under the C
+# locale, measured 2026-12-04 with -I): the command gets what the caller gave, nothing else, and the default action
+# of the signals Python ignores.
+# shortcut: the environment travels in argv, which other users see in ps; a secret in it needs a pipe instead.
 _LAUNCHER = """import os, signal, sys
-w = int(sys.argv[1])
+w, n = int(sys.argv[1]), int(sys.argv[2])
 os.set_inheritable(w, False)
-try:
-    pid = os.posix_spawnp(sys.argv[2], sys.argv[2:], os.environ)
+cmd = sys.argv[3 + n:]
+ign = [getattr(signal, s) for s in ("SIGPIPE", "SIGXFSZ") if hasattr(signal, s)]   # ignored by Python: the
+try:                                                              # command gets the defaults, as subprocess gives them
+    pid = os.posix_spawnp(cmd[0], cmd, dict(a.split("=", 1) for a in sys.argv[3:3 + n]), setsigdef=ign)
 except OSError as e:
     sys.stderr.write(f"launcher: {e}\\n")
+    os.write(w, b"spawn")
     os._exit(127)
 _, st, ru = os.wait4(pid, 0)
-os.write(w, str(ru.ru_maxrss).encode())
+os.write(w, str(ru.ru_maxrss).encode())      # classe-ok: C20 the parent here is this launcher, ~7 MiB
 os.close(w)
 if os.WIFSIGNALED(st):
-    signal.signal(os.WTERMSIG(st), signal.SIG_DFL)
+    try:
+        signal.signal(os.WTERMSIG(st), signal.SIG_DFL)     # Python itself ignores SIGPIPE and SIGXFSZ
+    except (OSError, ValueError):                           # SIGKILL has no handler to reset
+        pass
     os.kill(os.getpid(), os.WTERMSIG(st))
 os._exit(os.waitstatus_to_exitcode(st) & 0xFF)
 """
@@ -236,18 +246,23 @@ def run_watched(cmd: List[str], timeout: float, stderr_path: str, env: Dict[str,
     over `mem_bytes` (0 = not watched), or the writable places over the disk caps, kill the whole group; after the exit
     the peak resident size (wait4) and the disk are checked again, so a short peak or a file left behind is still
     caught. Returns (return code or None, timed_out, reason of the cap exceeded or "").
-    The peak comes from a small launcher (_LAUNCHER) that spawns `cmd` and reports its wait4 peak: the ru_maxrss of a
+    The peak comes from a small launcher (_LAUNCHER) that spawns `cmd` and reports its wait4 peak: the peak of a
     process forked from this one starts at this process's resident size (measured 2026-12-04, Linux: a 300 MiB host
-    made `python -c pass` read 330 MiB), so a big host refused small runs. The launcher's own ~10 MiB stays as a floor
-    of the peak and in the sampled group."""
+    made `python -c pass` read over 330 MiB), so a big host refused small runs. The launcher's own ~10 MiB stays as a
+    floor of the peak and in the sampled group. A timeout kills the launcher too: no peak then, and the answer is the
+    timeout. A command that cannot be started: return code 127 and the reason "launcher: ..." (no exception)."""
     sampler = _memory_sampler() if mem_bytes else None
     base = _tree_usage(disk_paths)
     rfd, wfd = os.pipe()
     try:
         with open(stderr_path, "wb") as ferr:
-            p = subprocess.Popen([sys.executable, "-I", "-S", "-c", _LAUNCHER, str(wfd), *cmd], stdin=subprocess.DEVNULL,
+            p = subprocess.Popen([sys.executable, "-I", "-S", "-c", _LAUNCHER, str(wfd), str(len(env)),
+                                  *(f"{k}={v}" for k, v in env.items()), *cmd], stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=ferr, env=env, start_new_session=True,
                                  pass_fds=(wfd,))
+    except BaseException:
+        os.close(rfd)
+        raise
     finally:
         os.close(wfd)
     deadline = time.monotonic() + timeout
@@ -278,9 +293,11 @@ def run_watched(cmd: List[str], timeout: float, stderr_path: str, env: Dict[str,
             p.wait()
         report = os.read(rfd, 64)
         os.close(rfd)
-    if not reason and sampler is not None:
+    if report == b"spawn" and not timed_out:
+        return rc, False, "launcher: the command could not be started (host watchdog)"
+    if not reason and not timed_out and sampler is not None:    # a timeout killed the launcher: it is the answer
         if not report.isdigit():                 # launcher killed or failed: no peak, no pass (fail-closed)
-            return (None if timed_out else rc), timed_out, "memory: no peak reported by the launcher (host watchdog)"
+            return rc, False, "memory: no peak reported by the launcher (host watchdog)"
         peak = int(report) * (1 if sys.platform == "darwin" else 1024)
     if not reason and sampler is not None and peak > mem_bytes:
         reason = f"memory: peak {peak >> 20} MiB resident over the mem_mib cap of {mem_bytes >> 20} MiB (host watchdog)"

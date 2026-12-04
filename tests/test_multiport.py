@@ -789,6 +789,7 @@ class TestCI20261112Watchdog(unittest.TestCase):
             self.assertEqual((rc, to, why), (0, False, ""))                  # positive control: under the cap
             rc, to, why = isolation.run_watched([sys.executable, "-c", "import time; time.sleep(30)"], 1, err, {}, 0, [d])
             self.assertEqual((rc, to, why), (None, True, ""))
+            import signal
             from unittest import mock
             with mock.patch.object(isolation, "WATCH_INTERVAL", 5):      # no sample sees the peak: only the exit report
                 rc, to, why = isolation.run_watched([sys.executable, "-c", peak], 30, err, {}, 128 << 20, [d])
@@ -801,8 +802,40 @@ class TestCI20261112Watchdog(unittest.TestCase):
             rc, to, why = isolation.run_watched([sys.executable, "-c", "import os; os.kill(os.getpid(), 15)"], 30, err,
                                                 {}, 200 << 20, [d])
             self.assertEqual((rc, to, why), (-15, False, ""))              # the launcher passes the signal on
-            rc, to, why = isolation.run_watched([os.path.join(d, "missing")], 30, err, {}, 200 << 20, [d])
-            self.assertEqual((rc, why), (127, "memory: no peak reported by the launcher (host watchdog)"))
+            for name in ("KILL", "PIPE", "XFSZ"):   # KILL has no handler to reset; Python ignores the other two, the
+                script = f"kill -{name} $$; exit 7"  # command does not
+                rc, to, why = isolation.run_watched(["/bin/sh", "-c", script], 30, err, {}, 200 << 20, [d])
+                self.assertEqual((rc, to, why), (-getattr(signal, "SIG" + name), False, ""), name)
+                self.assertEqual(os.path.getsize(err), 0, name)           # and no traceback of the launcher
+            rc, to, why = isolation.run_watched(["/bin/sh", "-c", "kill -KILL $PPID; sleep 1"], 30, err, {},
+                                                200 << 20, [d])                # the launcher killed: no peak, no pass
+            self.assertEqual((rc, to, why), (-9, False, "memory: no peak reported by the launcher (host watchdog)"))
+            for mem in (200 << 20, 0):                                    # a missing command: refused, cap or not
+                rc, to, why = isolation.run_watched([os.path.join(d, "missing")], 30, err, {}, mem, [d])
+                self.assertEqual((rc, to, why),
+                                 (127, False, "launcher: the command could not be started (host watchdog)"))
+            rc, to, why = isolation.run_watched([sys.executable, "-c", "import time; time.sleep(30)"], 1, err, {},
+                                                200 << 20, [d])
+            self.assertEqual((rc, to, why), (None, True, ""))             # a timeout under a cap is a timeout
+            rc, to, why = isolation.run_watched(["sh", "-c", "env >&2; exit 5"], 30, err,
+                                                {"PATH": "/usr/bin:/bin", "A": "b=c"}, 200 << 20, [d])
+            self.assertEqual((rc, to, why), (5, False, ""))               # found through the PATH given
+            with open(err, encoding="utf-8") as f:
+                seen = f.read().splitlines()
+            self.assertIn("A=b=c", seen)
+            self.assertIn("PATH=/usr/bin:/bin", seen)
+            self.assertEqual([x for x in seen if x.startswith("LC_")], [])    # nothing the launcher's Python added
+            fds = "import os; raise SystemExit(len(os.listdir('/dev/fd')))"    # the report pipe is not in the command
+            with open(err, "wb") as ferr:
+                plain = subprocess.run([sys.executable, "-c", fds], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                       stderr=ferr).returncode
+            rc, to, why = isolation.run_watched([sys.executable, "-c", fds], 30, err, {}, 200 << 20, [d])
+            self.assertEqual((rc, to, why), (plain, False, ""))
+            before = len(os.listdir("/dev/fd"))                           # nor left open here, started or not
+            isolation.run_watched([sys.executable, "-c", "pass"], 30, err, {}, 200 << 20, [d])
+            with self.assertRaises(OSError):
+                isolation.run_watched([sys.executable, "-c", "pass"], 30, os.path.join(d, "none", "err"), {}, 0, [d])
+            self.assertEqual(len(os.listdir("/dev/fd")), before)
         finally:
             shutil.rmtree(d, ignore_errors=True)
 

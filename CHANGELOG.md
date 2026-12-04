@@ -13,11 +13,17 @@ process it started. On Linux that peak starts at the resident size of the proces
 here on Python 3.11, a host holding 300 MiB made `python -c pass` give "memory: peak 366 MiB resident over the mem_mib
 cap of 200 MiB". A big host refused small runs; nothing over the cap was let through. On macOS, where this engine
 runs, the same was not measured. Now a small launcher (`python -I -S`) starts the command, waits for it and writes its
-`wait4` peak to a pipe the command does not inherit; its exit code or signal becomes the launcher's. The launcher's
-own resident size (about 10 MiB) remains a floor of the peak and is counted in the sampled group. No report (the
-launcher killed, or the command not found: exit 127) gives "memory: no peak reported by the launcher (host watchdog)".
+`wait4` peak to a pipe the command does not inherit; its exit code or signal (SIGKILL and SIGPIPE too) becomes the
+launcher's, and the command gets the environment the caller gave, entry by entry (Python adds `LC_CTYPE` to its own),
+and the default action of SIGPIPE and SIGXFSZ, which Python ignores.
+The launcher's own resident size (about 10 MiB) remains a floor of the peak and is counted in the sampled group. No
+report (the launcher killed) gives "memory: no peak reported by the launcher (host watchdog)"; a command that cannot
+be started gives return code 127 and "launcher: the command could not be started (host watchdog)", where the earlier
+code raised `OSError`; a timeout stays a timeout (no peak is read after it).
 Tests: the same run under a 300 MiB host is accepted, a short peak that no sample sees is still caught from the
-report, a signal is passed on, a missing command is refused. Mutant: a launcher that reports 0 fails the test.
+report, signals 15, 9, 13 and 25 are passed on, a missing command is refused with and without a cap, a timeout under a
+cap is a timeout, the environment and the open descriptors of the command are the caller's, none is left open in the
+host. Mutant: a launcher that reports 0 fails the test.
 
 ### Tests that could not fail, or failed for the machine (2026-12-04)
 
