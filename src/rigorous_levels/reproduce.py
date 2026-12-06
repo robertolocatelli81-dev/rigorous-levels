@@ -204,7 +204,8 @@ def _timing():
 
 
 def determinism_parts() -> List[Tuple[str, List[str]]]:
-    """The exact decimal strings of a fixed set of enclosures, one entry per guaranteed module: transmon, sphere,
+    """The exact decimal strings of a fixed set of enclosures, one entry per guaranteed module of 0.3.x (the coupled
+    resonator has its own fixed strings in tests/test_coupled_resonator.py): transmon, sphere,
     Mathieu, fluxonium, parameter box, matrix element ⟨0|n|1⟩, then (added in 0.3.0 with the deterministic estimates)
     a rotor with cos φ and cos 2φ (band path), its ⟨0|cos φ|1⟩, and an RbCs hyperfine sector."""
     from rigorous_levels import (Fluxonium, Rotor, RotorBall, SigmaMolecule, SphericalRotor, guaranteed_fluxonium_levels,

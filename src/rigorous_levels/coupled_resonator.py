@@ -18,9 +18,9 @@ from fractions import Fraction
 from typing import Dict, List, Optional, Tuple
 
 from rigorous_levels._deterministic import band_eigenvector, band_lowest, dense_lowest
-from rigorous_levels.guaranteed_intervals import (GUARANTEED, PREC_MAX, PREC_MIN, WIDE, DeadlineExceeded, Intervals,
-                                                 OutOfDomain, _decimal, _deadline_check, _round_dyadic, _finite, _flint,
-                                                 check_domain)
+from rigorous_levels.guaranteed_intervals import (GUARANTEED, PREC_MAX, PREC_MIN, WIDE, DeadlineExceeded, OutOfDomain,
+                                                 _decimal, _deadline_check, _round_dyadic, _finite, _flint,
+                                                 _refuse_overflow, check_domain)
 from rigorous_levels.hyperfine_molecule import _count_below_banded
 
 __all__ = ["guaranteed_coupled_levels", "guaranteed_dressed_levels", "CoupledIntervals", "DressedLevel", "Refusal",
@@ -63,6 +63,27 @@ def _check(r, Omega, G, k):
             raise OutOfDomain(f"{name}: expected a finite float")
     if not Omega > 0:
         raise OutOfDomain("Omega must be > 0")
+    if not 4 * Fraction(r.E_C) > Fraction(G) ** 2 / (EPS * Fraction(Omega)):
+        raise OutOfDomain(f"4E_C > {1 / EPS}G²/Ω is required (the domain of the lower bound, docs/PROOF.md)")
+
+
+def _check_options(r, N, K, deadline):
+    if N is not None and (isinstance(N, bool) or not isinstance(N, int) or N < abs(r.n_g)):
+        raise OutOfDomain("N: expected an integer >= |n_g| or None")
+    if K is not None and (isinstance(K, bool) or not isinstance(K, int) or K < 0):
+        raise OutOfDomain("K: expected an integer >= 0 or None")
+    if deadline is not None and (isinstance(deadline, bool) or not isinstance(deadline, (int, float))
+                                 or not _finite(deadline) or deadline < 0):
+        raise OutOfDomain("deadline: expected a finite number >= 0 or None")
+
+
+def _share(x: Fraction) -> Fraction:
+    """A Young weight > 0 near x (any value > 0 is valid): 1 if the float of x is 0 or not finite."""
+    try:
+        f = float(x)
+    except OverflowError:
+        return Fraction(1)
+    return Fraction(f) if f > 0 and _finite(f) else Fraction(1)
 
 
 def _sites(N: int, K: int):
@@ -215,6 +236,7 @@ def _side(count, j: int, est: Fraction, target: Fraction, upper: bool) -> Option
     return b if upper else a
 
 
+@_refuse_overflow
 def guaranteed_coupled_levels(r, Omega: float, G: float, k: int = 8, width: float = 1e-9, *,
                               N: Optional[int] = None, K: Optional[int] = None, M: int = 16,
                               deadline: Optional[float] = None) -> CoupledIntervals:
@@ -225,6 +247,7 @@ def guaranteed_coupled_levels(r, Omega: float, G: float, k: int = 8, width: floa
         raise OutOfDomain("width must be a finite number > 0")
     if isinstance(M, bool) or not isinstance(M, int) or M < 1:
         raise OutOfDomain("M: expected an integer >= 1")
+    _check_options(r, N, K, deadline)
     fl = _flint()
     t0 = time.perf_counter()
     dl = None if deadline is None else t0 + float(deadline)
@@ -247,9 +270,9 @@ def guaranteed_coupled_levels(r, Omega: float, G: float, k: int = 8, width: floa
             N, K = (N * 3 // 2 + 1, K) if gap_a <= 0 else (N, K * 3 // 2 + 1)
             continue
         # α, β: each outside correction takes about a quarter of its margin (width only, never validity)
-        alpha = Fraction(1) if halves == 0 else Fraction(float(halves / (gap_a / 4)))
+        alpha = _share(halves / (gap_a / 4))
         wN = abs(Gf) * _isqrt_up(K + 1) * N
-        beta = Fraction(1) if wN == 0 else Fraction(float(wN / (gap_b / 4)))
+        beta = _share(wN / (gap_b / 4))
         L = _l_out(r, Om, Gf, N, K, alpha, beta)
         if L is None or not L > top:
             N, K = N * 3 // 2 + 1, K * 3 // 2 + 1
@@ -301,6 +324,11 @@ class Refusal:
     reason: str
 
 
+def _gap(iv, j: int, lam: Fraction) -> Fraction:
+    """Distance from lam to the guaranteed enclosures of the levels j − 1 and j + 1 (≤ 0: not separated)."""
+    return iv.low[j + 1] - lam if j == 0 else min(lam - iv.high[j - 1], iv.low[j + 1] - lam)
+
+
 def _joint_vector(r, Omega: float, G: float, N: int, K: int, lam: float, check) -> Dict[Tuple[int, int], Fraction]:
     """Float eigenvector of H_IK for the estimate lam (inverse iteration, _deterministic), as exact Fractions."""
     w = 2 * N + 1
@@ -342,18 +370,30 @@ def _joint_residual_norm(fl, r, Om: Fraction, G: Fraction, psi, lam: Fraction):
     return (num / fl.arb(fl.fmpq(den.numerator, den.denominator))).sqrt()
 
 
+@_refuse_overflow
 def guaranteed_dressed_levels(r, Omega: float, G: float, labels, width: float = 1e-9, *,
                               deadline: Optional[float] = None, **kw) -> Dict[Tuple[int, int], "DressedLevel | Refusal"]:
     """For each label (photons, transmon level j): the joint level carrying it, with a proof that its eigenvector
     overlaps b_j ⊗ |photons⟩ by more than 1/√2 (so the label is the argmax one, and unique). A label that is not
     proven maps to a Refusal with the reason; never a guessed label."""
-    from rigorous_levels.matrix_elements import _apply_H, _norm2, _sqrt_lower, _sqrt_upper, _vectors
+    from rigorous_levels.matrix_elements import _apply_H, _norm2, _sqrt_upper, _vectors
     from rigorous_levels.guaranteed_intervals import guaranteed_levels
-    labels = [tuple(x) for x in labels]
+    from rigorous_levels.guaranteed_intervals import K_MAX as BARE_K_MAX
+    _check(r, Omega, G, 1)
+    _check_options(r, kw.get("N"), kw.get("K"), deadline)
+    try:
+        labels = [tuple(x) for x in labels]
+    except TypeError:
+        labels = []
     if not labels or any(len(x) != 2 or any(isinstance(y, bool) or not isinstance(y, int) or y < 0 for y in x)
                          for x in labels):
         raise OutOfDomain("labels: expected pairs (photons, j) of integers >= 0")
     jmax = max(j for _, j in labels)
+    if jmax + 2 > BARE_K_MAX:
+        raise OutOfDomain(f"labels: transmon level j at most {BARE_K_MAX - 2}")
+    est_k = kw.pop("k", min(K_MAX, 3 * (len(labels) + 2)))
+    if isinstance(est_k, bool) or not isinstance(est_k, int) or not 2 <= est_k <= K_MAX:
+        raise OutOfDomain(f"k must be an integer between 2 and {K_MAX} (a label needs the level above it)")
     fl = _flint()
     t0 = time.perf_counter()
     # bare rotor: true eigenvectors b_j within e_b of the float ones (matrix_elements argument)
@@ -366,13 +406,12 @@ def guaranteed_dressed_levels(r, Omega: float, G: float, labels, width: float = 
         for n, x in bare[j].items():
             res[n] -= lam * x
         eps = _sqrt_upper(_norm2(res) / _norm2(bare[j]))
-        d = ib.low[j + 1] - lam if j == 0 else min(lam - ib.high[j - 1], ib.low[j + 1] - lam)
+        d = _gap(ib, j, lam)
         if d <= 0 or eps / d >= 1:
             raise OutOfDomain(f"bare level {j}: not separated, no eigenvector bound")
         s = eps / d
         e_bare.append(s * (1 + s * s))
     # joint levels: enough to hold every label and one above
-    est_k = kw.pop("k", None) or min(K_MAX, 3 * (len(labels) + 2))
     iv = guaranteed_coupled_levels(r, Omega, G, k=est_k, width=width, deadline=deadline, **kw)
     if iv.state != GUARANTEED:
         raise OutOfDomain(f"joint levels only {iv.state} at width {width}")
@@ -382,6 +421,8 @@ def guaranteed_dressed_levels(r, Omega: float, G: float, labels, width: float = 
     out: Dict[Tuple[int, int], DressedLevel] = {}
     vecs: Dict[int, dict] = {}
     def one(ph, j):
+        if ph > iv.K:
+            raise OutOfDomain(f"label {(ph, j)}: {ph} photons are beyond the basis used (K = {iv.K}); raise K")
         best = None
         for idx in range(est_k - 1):
             lam = (iv.low[idx] + iv.high[idx]) / 2
@@ -397,7 +438,7 @@ def guaranteed_dressed_levels(r, Omega: float, G: float, labels, width: float = 
             raise OutOfDomain(f"label {(ph, j)}: the level above it is not enclosed (raise k)")
         psi = vecs[idx]
         lam = (iv.low[idx] + iv.high[idx]) / 2
-        d = iv.low[idx + 1] - lam if idx == 0 else min(lam - iv.high[idx - 1], iv.low[idx + 1] - lam)
+        d = _gap(iv, idx, lam)
         if d <= 0:
             raise OutOfDomain(f"label {(ph, j)}: joint level {idx} not separated at width {width}")
         eps = _joint_residual_norm(fl, r, Om, Gf, psi, lam)

@@ -15,22 +15,30 @@ gives the level carrying a label (photons, j) only with a proof that its true ei
 by more than 1/√2 (the argmax label of their code, unique), otherwise a `Refusal` with the reason. The argument is in
 docs/PROOF.md, "Transmon coupled to a resonator": Rayleigh–Ritz above; Young on the pairs that cross the border and the
 completion of the square εΩa†a + Gn(a + a†) ≥ −(G²/εΩ)n² below (domain: 4E_C > G²/(εΩ), ε = 1/8); LDLᵀ counts in Arb.
+Outside that domain the call is refused at once with the reason (for G²/Ω > 4E_C the operator is not bounded below);
+`N`, `K`, `deadline`, `k` and the labels are closed like the other entry points (anything else is `OutOfDomain`, an
+overflow of a float estimate included). The condition is necessary, not a promise of speed: on the devices measured
+below 8G²/Ω is at most 5 % of 4E_C; at E_C 0.3, E_J 15, Ω 6, four levels, width 1e-6, G = 0.5 (28 % of the limit)
+takes 2 s and G = 0.7 (54 %) does not end within 120 s.
 
 Measured on 2026-12-06 on the 24 devices of that dataset, three potential models each (E_J; E_J, E_J2; E_J…E_J4),
 n_g = 0 and ½ (preregistered before the measurements):
 
 - 144 of 144 calls GUARANTEED, 16 joint levels each, 0 of 2304 levels outside a numpy reference on |n| ≤ 40 and 40
   photons; widths ≤ 2.5e-10 GHz; median 10.7 s, at most 19 s per call (one core).
-- Labels f01…f07 and fres1…fres7 (15 labels, 72 models, two n_g): 2159 of 2160 proven, every transition built from
-  them inside the intervals (0 outside the published model at high truncation; widths ≤ 5e-10 GHz). The one refused:
+- Labels f01…f07 and fres1…fres7 (15 labels, 72 models, two n_g): 2159 of 2160 proven; every transition built from
+  them, averaged over the two n_g as in the article, holds the value of the published model at high truncation (0
+  outside; widths ≤ 5e-10 GHz; the transition that needs the refused label is not built). The one refused:
   model E_J…E_J4 of IBM9 at n_g = ½, label (1, 4), a level mixed over several states (true overlap 0.58).
 - The two lemmas of the lower bound on 1188 parameter boxes: 0 violations; three mutants of the proof (the photon
   Young term with the wrong sign, L_out without −γn², the photon region without the cosine bound) break them in 1188,
-  26 and 454 cases (tests/test_coupled_resonator.py keeps a smaller grid).
-- scqubits 4.3.1 `HilbertSpace` (Transmon + Oscillator), the same H, model E_J, devices KIT, ENS and IBM0, both n_g,
-  the 14 transitions f01…f07 and fres1…fres7: at the truncation of the article (ncut 14, 9 photons, 12 bare levels)
-  7, 9 and 5 of 14 lie outside the guaranteed intervals (largest distance 5.5 kHz, 35 kHz, 0.16 kHz), at ncut 10, 5
-  photons, 8 levels 13 of 14 (up to 32 MHz), at ncut 30, 20, 20 none; scqubits gave no warning in any run. At the
+  26 and 454 cases (tests/test_coupled_resonator.py keeps a smaller grid with two of these mutants, pins `_l_out`
+  term by term to the formula and the matrices of the counts to H and B at bases where the border terms matter).
+- scqubits 4.3.1 `HilbertSpace` (Transmon + Oscillator), the same H, model E_J, devices KIT, ENS and IBM0, the 14
+  transitions f01…f07 and fres1…fres7 averaged over n_g = 0 and ½ as in the article: at the truncation of the article
+  (ncut 14, 9 Fock states, 12 bare levels) 7, 9 and 5 of 14 lie outside the guaranteed intervals (largest distance
+  5.5 kHz, 35 kHz, 0.16 kHz), at ncut 10, 5 Fock states, 8 levels 13 of 14 (up to 32 MHz), at ncut 30, 20 Fock
+  states, 20 levels none; scqubits gave no warning in any run. At the
   article's truncation the distances are far below the measurement uncertainty (about 1 MHz); what the intervals add
   is the bound itself, which a converged-looking float result does not carry.
 

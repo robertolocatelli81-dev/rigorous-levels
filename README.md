@@ -308,9 +308,12 @@ G n(a + a†), the model of Willsch et al. (Nat. Phys. 20, 815; dataset doi:10.2
 24 devices, three potential models each, n_g = 0 and ½: 144 of 144 calls GUARANTEED with 16 joint levels, 0 of 2304
 levels outside a numpy reference on |n| ≤ 40 and 40 photons, widths ≤ 2.5e-10 GHz, median 10.7 s per call; the labels
 of f01…f07 and fres1…fres7 proven in 2159 of 2160 cases (the refused one is a level mixed over several states, true
-overlap 0.58), every transition inside its interval. scqubits 4.3.1 at the truncation of the article (ncut 14, 9
-photons, 12 bare levels) puts 5 to 9 of the 14 transitions of KIT, ENS and IBM0 outside the intervals, by up to 35 kHz,
-without a warning (up to 32 MHz at ncut 10, 5 photons, 8 levels). Domain: 4E_C > 8G²/Ω.
+overlap 0.58), every transition (averaged over the two n_g, as in the article) inside its interval. scqubits 4.3.1 at
+the truncation of the article (ncut 14, 9 Fock states, 12 bare levels) puts 5 to 9 of the 14 transitions of KIT, ENS
+and IBM0 outside the intervals, by up to 35 kHz, without a warning (up to 32 MHz at ncut 10, 5 Fock states, 8 levels).
+Domain: 4E_C > 8G²/Ω is required, anything else is refused with that reason; in these measurements 8G²/Ω is at most
+5 % of 4E_C. Toward the limit the basis needed grows and a call can end at the deadline or in a refusal (E_C 0.3,
+E_J 15, Ω 6, four levels at width 1e-6: G = 0.5, 28 % of the limit, 2 s; G = 0.7, 54 %, not within 120 s).
 
 ## Tests, reproduction, determinism
 
@@ -356,7 +359,9 @@ in Python floats, IEEE operations only, fixed order); before, they came from num
 changed with the BLAS kernel (measured 2026-11-12 on commit f9867d8: three different hashes with
 `OPENBLAS_CORETYPE` Haswell, Prescott and Nehalem on one machine; in CI two values on Linux x86-64 runners and one
 more each on ARM64, macOS, Windows). `python -m rigorous_levels.reproduce --hash` prints the sha256 of a fixed set of exact
-enclosures, one per guaranteed module (`reproduce.determinism_parts()`); `tests/test_determinism.py` fixes their
+enclosures, one per guaranteed module of 0.3.x (`reproduce.determinism_parts()`; the coupled resonator, unreleased,
+has its strings fixed in `tests/test_coupled_resonator.py`, computed with the numpy/scipy eigen-solvers forbidden);
+`tests/test_determinism.py` fixes their
 strings (python-flint 0.9.0) and recomputes a set of intervals in fresh interpreters under three OpenBLAS kernels.
 Measured on 2026-11-12: `4d7d61cd2a17bd25f2a674a122436b2850800ef36927d9208c31cfd0bae3d403` on Python 3.11.2,
 3.12.15, 3.13.15 and 3.14.8, each with `OPENBLAS_CORETYPE` unset, Haswell, Prescott and Nehalem (16 of 16), Linux

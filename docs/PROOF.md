@@ -233,18 +233,25 @@ Measured (2026-11-11, bench/matrix_elements.py and tests): widths 1e-14 … 1e-1
 
 `rigorous_levels.coupled_resonator`: on ℓ²(ℤ) ⊗ ℓ²(ℕ), sites (n, k),
 
-H = 4E_C(n − n_g)² + Σ_m c_m cos(mφ) + Ω a†a + G n (a + a†),   Ω > 0, cosines only, 1 ≤ m ≤ 24,
+H = 4E_C(n − n_g)² + Σ_m c_m cos(mφ) + Ω a†a + G n (a + a†),   Ω > 0, 4E_C > 8G²/Ω, cosines only, 1 ≤ m ≤ 24,
 
 the model of Willsch et al. (Nat. Phys. 20, 815; dataset doi:10.26165/JUELICH-DATA/LGRHUH, CC0), coupling on n as in
-their code (G n_g (a + a†) would shift every level by the same constant). Matrix elements: d(n, k) = 4E_C(n − n_g)² + Ωk;
-(n, k)–(n ± m, k): c_m/2; (n, k)–(n, k + 1): G n √(k+1).
+their code. (Coupling on n − n_g instead is not this H plus a constant unless n_g = 0: displacing the oscillator by
+G n_g/Ω turns it into this H with n_g replaced by n_g(1 − G²/(4E_CΩ)), plus a constant; numpy, 2026-12-06,
+E_C = 0.3, E_J = 3, Ω = 6, G = 0.3, n_g = ½: the shifts of the ten lowest levels differ by up to 64 MHz.)
+Matrix elements: d(n, k) = 4E_C(n − n_g)² + Ωk; (n, k)–(n ± m, k): c_m/2; (n, k)–(n, k + 1): G n √(k+1).
 
-**The operator.** For ε > 0, εΩ a†a + G n (a + a†) + (G²/εΩ) n² = εΩ (a + c n)†(a + c n) ≥ 0 with c = G/(εΩ), since n
-commutes with a. Hence |⟨ψ, G n (a + a†) ψ⟩| ≤ εΩ⟨a†a⟩ + (G²/εΩ)⟨n²⟩ (apply it with ±G), and n² ≤ 2(n − n_g)² + 2n_g²:
-the coupling is form-bounded with respect to H₀ = 4E_C(n − n_g)² + Ω a†a with relative bound as small as wanted. By
-KLMN (Reed–Simon II, Theorem X.17) H = H₀ + V + G n(a + a†) is self-adjoint and bounded below on the form domain of
-H₀, with the finite sequences as a form core. H ≥ (1 − η)H₀ − C for some η < 1, C finite, so by min-max
-λ_j(H) → ∞ and the spectrum is discrete.
+**The operator, and its domain: 4E_C > γ := G²/(εΩ) for an ε < 1** (the code fixes ε = 1/8: 4E_C > 8G²/Ω; anything
+else is refused with that reason). For ε > 0, εΩ a†a + G n (a + a†) + γ n² = εΩ (a + c n)†(a + c n) ≥ 0 with
+c = G/(εΩ), since n commutes with a. Hence |⟨ψ, G n (a + a†) ψ⟩| ≤ εΩ⟨a†a⟩ + γ⟨n²⟩ (apply it with ±G). Take δ > 0 with
+(1 + δ)γ < 4E_C; since n² ≤ (1 + δ)(n − n_g)² + (1 + 1/δ)n_g², the coupling is form-bounded with respect to
+H₀ = 4E_C(n − n_g)² + Ω a†a with relative bound η = max(ε, (1 + δ)γ/(4E_C)) < 1. By KLMN (Reed–Simon II, Theorem X.17)
+H = H₀ + V + G n(a + a†) is self-adjoint and bounded below on the form domain of H₀, with the finite sequences as a
+form core. H ≥ (1 − η)H₀ − C with C finite, so by min-max λ_j(H) → ∞ and the spectrum is discrete.
+The condition is not a convenience of the method: Ω a†a + G n(a + a†) = Ω(a + Gn/Ω)†(a + Gn/Ω) − (G²/Ω)n², so on the
+states |n⟩ ⊗ (oscillator vacuum displaced by −Gn/Ω) the form is 4E_C(n − n_g)² − (G²/Ω)n²: for G²/Ω > 4E_C it is not
+bounded below and there are no levels to enclose (tests: the lowest eigenvalue of the truncations falls without
+limit). For G²/Ω < 4E_C ≤ 8G²/Ω the operator exists, and this bound does not cover it.
 
 Fix N ≥ |n_g| and K ≥ 0, I = {|n| ≤ N, k ≤ K}, O = the rest.
 
@@ -279,7 +286,8 @@ is smallest at k = K + 1, the only photon layer with crossing pairs. If L_out > 
 step (c); an uncertain pivot raises the precision or moves the point, never counts.
 
 **Labels of the dressed levels.** Willsch et al. label a joint eigenvector v by the bare product state it overlaps
-most (argmax). `guaranteed_dressed_levels` proves the label instead of guessing it: for (k, j) it finds the joint
+most (argmax; Methods of the article), and their code takes, for each product state, the eigenvector with the largest
+component on it. `guaranteed_dressed_levels` proves the label instead of guessing it: for (k, j) it finds the joint
 level ℓ whose float eigenvector ψ_ℓ of H_IK overlaps φ_j ⊗ |k⟩ most (φ_j the float eigenvector of the bare rotor) and
 checks, with ψ̂, φ̂ normalised,
 
@@ -289,6 +297,7 @@ where b_j is the TRUE bare eigenvector and v_ℓ the TRUE joint one. Both distan
 matrix elements (residual over gap, e = s(1 + s²)): for the bare rotor as in that section; for the joint vector the
 residual ‖(H − λ̃_ℓ)ψ_ℓ‖ is taken with the full operator (ψ_ℓ has finite support, Hψ_ℓ is finite; the entries
 G n √k are Arb balls) and the gap from the guaranteed enclosures of levels ℓ − 1 and ℓ + 1. Since Σ_ℓ |⟨b_j ⊗ k, v_ℓ⟩|²
-= 1, an overlap above 1/√2 makes ℓ the unique argmax: the label of their code, for the true eigenvectors. A label
-that does not pass is refused with the reason (a mixed level), never guessed. The comparison is an Arb comparison
+= 1 and Σ_{k′,j′} |⟨b_j′ ⊗ k′, v_ℓ⟩|² = 1, an overlap above 1/√2 makes ℓ the unique argmax over the eigenvectors and
+(k, j) the unique argmax over the product states: the label of the article and of their code, for the true
+eigenvectors. A label that does not pass is refused with the reason (a mixed level), never guessed. The comparison is an Arb comparison
 with a certain answer.
