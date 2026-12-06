@@ -228,3 +228,67 @@ Measured (2026-11-11, bench/matrix_elements.py and tests): widths 1e-14 … 1e-1
 ≈ 1e-14, gaps of GHz); scqubits `matrixelement_table` (ncut 40) inside the enclosures; the exact symmetry values
 (⟨j|n|j⟩ = ½ at n_g = ½, 0 at n_g = 0; ⟨0|cos φ|1⟩ = 0 at n_g = 0) inside; a vector of another rotor gives no bound
 (OutOfDomain), a vector mixed with 1e-4 of its neighbour widens the enclosure to ≈ 1e-4 and keeps the truth inside.
+
+## Transmon coupled to a resonator (0.4.0, in progress)
+
+`rigorous_levels.coupled_resonator`: on ℓ²(ℤ) ⊗ ℓ²(ℕ), sites (n, k),
+
+H = 4E_C(n − n_g)² + Σ_m c_m cos(mφ) + Ω a†a + G n (a + a†),   Ω > 0, cosines only, 1 ≤ m ≤ 24,
+
+the model of Willsch et al. (Nat. Phys. 20, 815; dataset doi:10.26165/JUELICH-DATA/LGRHUH, CC0), coupling on n as in
+their code (G n_g (a + a†) would shift every level by the same constant). Matrix elements: d(n, k) = 4E_C(n − n_g)² + Ωk;
+(n, k)–(n ± m, k): c_m/2; (n, k)–(n, k + 1): G n √(k+1).
+
+**The operator.** For ε > 0, εΩ a†a + G n (a + a†) + (G²/εΩ) n² = εΩ (a + c n)†(a + c n) ≥ 0 with c = G/(εΩ), since n
+commutes with a. Hence |⟨ψ, G n (a + a†) ψ⟩| ≤ εΩ⟨a†a⟩ + (G²/εΩ)⟨n²⟩ (apply it with ±G), and n² ≤ 2(n − n_g)² + 2n_g²:
+the coupling is form-bounded with respect to H₀ = 4E_C(n − n_g)² + Ω a†a with relative bound as small as wanted. By
+KLMN (Reed–Simon II, Theorem X.17) H = H₀ + V + G n(a + a†) is self-adjoint and bounded below on the form domain of
+H₀, with the finite sequences as a form core. H ≥ (1 − η)H₀ − C for some η < 1, C finite, so by min-max
+λ_j(H) → ∞ and the spectrum is discrete.
+
+Fix N ≥ |n_g| and K ≥ 0, I = {|n| ≤ N, k ≤ K}, O = the rest.
+
+**(a) Upper bound.** H_IK, the compression to I, gives λ_j(H) ≤ λ_j(H_IK) (Rayleigh–Ritz, Teschl Theorem 4.12(i)).
+
+**(b) Lower bound.** Two kinds of pairs cross the border, both bounded: charge pairs ((n, k), (n ± m, k)) with
+|n| ≤ N < |n ± m|, k ≤ K, weight |c_m|/2; photon pairs ((n, K), (n, K + 1)) with |n| ≤ N, weight w_n = |G|√(K+1)|n|.
+Young as in step (b) of the rotor, with α for the charge pairs and β for the photon pairs, gives H ≥ B = H_IK′ ⊕ H_O′
+as forms, H − B bounded and ≥ 0 (a sum of positive semidefinite 2 × 2 blocks with bounded entries), where
+
+- H_IK′ is H_IK with the diagonal of (n, k) lowered by α Σ|c_m|/2 over its charge pairs that cross and, for k = K, by
+  β w_n;
+- H_O′ is the compression of H to O with the diagonal lowered by Σ|c_m|/(2α) over its charge pairs that cross and, at
+  (n, K + 1) with |n| ≤ N, by w_n/β.
+
+On H_O′: (i) the compression of εΩ a†a + G n (a + a†) to O is ≥ −γ n² with γ = G²/(εΩ) (the compression of a
+non-negative form is non-negative); (ii) Gershgorin as a form on the cosines inside O, and for each harmonic a site of
+O has at most two partners, at most one of them in I (if |n| > N, n + m and n − m are not both in [−N, N]; if k > K,
+none is in I). With f(n) = 4E_C(n − n_g)² − γ n², C_ch = Σ_m (|c_m|/2)(1 + max(1, 1/α)) on the first region and
+Σ_m |c_m| on the second (no charge pair of a site with k > K crosses):
+
+H_O′ ≥ L_out := min( min_{|n| ≥ N+1} f(n) − C_ch,  f_min + (1 − ε)Ω(K + 1) − |G|√(K+1) N/β − Σ_m |c_m| ),
+
+where f_min = −4E_C n_g² γ/(4E_C − γ) is the minimum of f over the reals. Requirements, checked in exact rationals:
+4E_C > γ, and the vertex n* = 4E_C n_g/(4E_C − γ) satisfies |n*| ≤ N + 1, so that the first minimum is
+min(f(N + 1), f(−N − 1)). √(K+1) is bounded above by an integer square root. On the second region the (1 − ε)Ωk term
+is smallest at k = K + 1, the only photon layer with crossing pairs. If L_out > high_j, λ_j(H_IK′) ≤ λ_j(H) ≤ λ_j(H_IK)
+(Teschl Corollary 4.11), as for the rotor. ε, α, β change the width, never the validity.
+
+**(c) Counts.** Sites ordered (k, n): a band matrix of half-width 2N + 1 (photon pairs) containing the cosine pairs
+(m ≤ 2N). Entries: exact rationals, except G n √(k+1), enclosed in Arb (√ of an exact integer). LDLᵀ in Arb as in
+step (c); an uncertain pivot raises the precision or moves the point, never counts.
+
+**Labels of the dressed levels.** Willsch et al. label a joint eigenvector v by the bare product state it overlaps
+most (argmax). `guaranteed_dressed_levels` proves the label instead of guessing it: for (k, j) it finds the joint
+level ℓ whose float eigenvector ψ_ℓ of H_IK overlaps φ_j ⊗ |k⟩ most (φ_j the float eigenvector of the bare rotor) and
+checks, with ψ̂, φ̂ normalised,
+
+|⟨b_j ⊗ k, v_ℓ⟩| ≥ |⟨φ̂_j ⊗ k, ψ̂_ℓ⟩| − ‖b_j − φ̂_j‖ − ‖v_ℓ − ψ̂_ℓ‖ > 1/√2,
+
+where b_j is the TRUE bare eigenvector and v_ℓ the TRUE joint one. Both distances come from the argument of the
+matrix elements (residual over gap, e = s(1 + s²)): for the bare rotor as in that section; for the joint vector the
+residual ‖(H − λ̃_ℓ)ψ_ℓ‖ is taken with the full operator (ψ_ℓ has finite support, Hψ_ℓ is finite; the entries
+G n √k are Arb balls) and the gap from the guaranteed enclosures of levels ℓ − 1 and ℓ + 1. Since Σ_ℓ |⟨b_j ⊗ k, v_ℓ⟩|²
+= 1, an overlap above 1/√2 makes ℓ the unique argmax: the label of their code, for the true eigenvectors. A label
+that does not pass is refused with the reason (a mixed level), never guessed. The comparison is an Arb comparison
+with a certain answer.
