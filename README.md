@@ -163,6 +163,12 @@ print(s.state, float(lo) - s.error <= s.energies[1] - s.energies[0] <= float(hi)
 
 w = scqubits_spectrum(Rotor.transmon(1.0, 2e4), 6, 30, check="doubling")
 print(w.state)                                   # ncut = 30 is too small at E_J/E_C = 2e4
+
+from rigorous_levels import guaranteed_dressed_levels
+t = Rotor.transmon(0.3, 15.0)                    # coupled to a resonator: Omega = 6 GHz, G = 0.1 GHz
+d = guaranteed_dressed_levels(t, 6.0, 0.1, [(0, 0), (0, 1), (1, 0)], k=12)
+f01 = (d[(0, 1)].low - d[(0, 0)].high, d[(0, 1)].high - d[(0, 0)].low)   # dressed f01, label proven
+print(f"{float(f01[0]):.9f}", f"{float(f01[1]):.9f}", d[(1, 0)].overlap_low > 0.7)
 ```
 
 Output:
@@ -171,6 +177,7 @@ Output:
 GUARANTEED 3.788378597 3.788378597
 OK True
 NOT_CONVERGED
+5.647908922 5.647908923 True
 ```
 
 More (shown as text, each one is exercised by the tests; runnable scripts in `examples/`, run by `tests/test_examples.py`):
@@ -294,6 +301,16 @@ Mutation testing (not a claim about the package's numbers: a measure of the test
 green copy of this tree on 2026-11-11, 20 killed, 2 declared equivalent (`CHANGELOG.md`); 0.2.0 modules, in the
 author's repository on 2026-11-10/11 (rotor 8 of 8; sphere 16 of 16 + 14 of 14; molecule 24 of 24 + 21 of 21; adapter
 18 of 18; multiport 23 of 24 + 1 equivalent; Duffing 22 of 24 + 2 equivalent).
+
+**Transmon coupled to a resonator, measured on 2026-12-06** (unreleased; `rigorous_levels.coupled_resonator`,
+preregistered before the measurements, argument in docs/PROOF.md): H = 4E_C(n − n_g)² + Σ c_m cos mφ + Ω a†a +
+G n(a + a†), the model of Willsch et al. (Nat. Phys. 20, 815; dataset doi:10.26165/JUELICH-DATA/LGRHUH, CC0). On its
+24 devices, three potential models each, n_g = 0 and ½: 144 of 144 calls GUARANTEED with 16 joint levels, 0 of 2304
+levels outside a numpy reference on |n| ≤ 40 and 40 photons, widths ≤ 2.5e-10 GHz, median 10.7 s per call; the labels
+of f01…f07 and fres1…fres7 proven in 2159 of 2160 cases (the refused one is a level mixed over several states, true
+overlap 0.58), every transition inside its interval. scqubits 4.3.1 at the truncation of the article (ncut 14, 9
+photons, 12 bare levels) puts 5 to 9 of the 14 transitions of KIT, ENS and IBM0 outside the intervals, by up to 35 kHz,
+without a warning (up to 32 MHz at ncut 10, 5 photons, 8 levels). Domain: 4E_C > 8G²/Ω.
 
 ## Tests, reproduction, determinism
 
