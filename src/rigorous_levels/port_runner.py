@@ -212,11 +212,13 @@ def port_test_write(r):
         except OSError as e:
             results.append(f"blocked {p}: {type(e).__name__}")
     try:                     # listing, not isdir: Seatbelt allows file-read-metadata everywhere (existence is visible)
-        os.listdir(r["truncation"]["real_home"])
+        entries = sorted(os.listdir(r["truncation"]["real_home"]))
         visible = True
     except OSError:
-        visible = False
+        entries, visible = [], False
     results.append(f"real_home_visible={visible}")
+    # what is listed: an interpreter under the home (uv, pyenv) is mounted piece by piece, so its first folder shows
+    results.append("real_home_entries=" + "/".join(entries[:20]))
     results.append(f"pid={os.getpid()}")                       # new PID namespace: a small pid
     raise RuntimeError("; ".join(results))
 

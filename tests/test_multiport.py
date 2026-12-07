@@ -5,6 +5,7 @@ Controlli positivi S1-S7 della specifica: ognuno deve POTER fallire (il runner f
 import importlib.util
 import json
 import os
+import re
 import shutil
 import socket
 import stat
@@ -318,7 +319,16 @@ class _SandboxTests:
         u = self.run_port(r)
         self.assertEqual(u.state, "ERROR")
         self.assertIn(f"blocked {target}", u.reason)
-        self.assertIn("real_home_visible=False", u.reason)
+        # an interpreter under the home (python of uv, pyenv) is mounted piece by piece: bwrap creates only the path
+        # to those pieces, so the home lists exactly their first folders and nothing else of the real home
+        allowed = {os.path.relpath(p, real_home).split(os.sep)[0]
+                   for p in isolation.interpreter_pieces(sys.executable) if p.startswith(real_home + os.sep)}
+        m = re.search(r"real_home_entries=([^;]*)", u.reason)
+        listed = set(filter(None, m.group(1).split("/"))) if m else set()
+        if allowed:
+            self.assertLessEqual(listed, allowed, u.reason)
+        else:
+            self.assertIn("real_home_visible=False", u.reason)
         self.assertFalse(os.path.exists(target))
         self.assertFalse(os.path.exists(os.path.join(real_home, "rigorous_levels_port_test.txt")))
         shutil.rmtree(fuori, ignore_errors=True)
