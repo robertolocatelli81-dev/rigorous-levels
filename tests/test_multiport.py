@@ -307,26 +307,29 @@ class _SandboxTests:
     def test_s2_scrittura_e_home_bloccate(self):
         fuori = tempfile.mkdtemp(prefix="rigorous_levels_fuori_")
         target = os.path.join(fuori, "scritto_dal_solutore.txt")
-        real_home = os.path.expanduser("~")
+        real_home = os.path.realpath(os.path.expanduser("~"))        # the pieces below are real paths
         # a site-packages under the home (user site) makes bwrap create the home's path inside its /home tmpfs, with
         # only that branch in it: listable, so "visible", though no file of the real home is; this port needs none
         sp = tuple(p for p in SITE if not p.startswith(real_home + os.sep))
-        r = request("test_write", truncation={"path": target, "real_home": real_home}, site_packages=sp)
+        # the same with an interpreter under the home (python of uv, pyenv), which bwrap mounts piece by piece
+        # (interpreter_pieces serves bwrap only: on Windows it refuses every interpreter)
+        pieces = [p for p in (isolation.interpreter_pieces(sys.executable) if self.ENGINE == "bwrap" else ())
+                  if p.startswith(real_home + os.sep)]
+        r = request("test_write", site_packages=sp,
+                    truncation={"path": target, "real_home": real_home, "real_home_stop": os.pathsep.join(pieces)})
         diretto = runner_direct(r)                           # check positivo: fuori dalla sandbox scrive
         self.assertIn(f"WRITTEN {target}", diretto["reason"])
         self.assertTrue(os.path.exists(target))
         os.remove(target)
+        if pieces:           # positive control: outside the sandbox the same walk meets what is not a piece
+            self.assertIn('real_home_extra=["', diretto["reason"])
         u = self.run_port(r)
         self.assertEqual(u.state, "ERROR")
         self.assertIn(f"blocked {target}", u.reason)
-        # an interpreter under the home (python of uv, pyenv) is mounted piece by piece: bwrap creates only the path
-        # to those pieces, so the home lists exactly their first folders and nothing else of the real home
-        allowed = {os.path.relpath(p, real_home).split(os.sep)[0]
-                   for p in isolation.interpreter_pieces(sys.executable) if p.startswith(real_home + os.sep)}
-        m = re.search(r"real_home_entries=([^;]*)", u.reason)
-        listed = set(filter(None, m.group(1).split("/"))) if m else set()
-        if allowed:
-            self.assertLessEqual(listed, allowed, u.reason)
+        if pieces:           # under the home: the folders that lead to a piece and the pieces, all reached, nothing else
+            m = re.search(r"real_home_extra=(\[.*\]); real_home_pieces=(\d+); pid=", u.reason)
+            self.assertIsNotNone(m, u.reason)                # a reason cut before the listing is not a pass
+            self.assertEqual((json.loads(m.group(1)), int(m.group(2))), ([], len(pieces)), u.reason)
         else:
             self.assertIn("real_home_visible=False", u.reason)
         self.assertFalse(os.path.exists(target))

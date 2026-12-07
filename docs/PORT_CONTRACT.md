@@ -42,7 +42,7 @@ EXACTLY the ones listed and the model type is fixed (`cos_rotor`, `cos_rotor`, `
 
 3.3 Positive controls (never solvers; pure Python, so every engine including wasm runs them): `test_wrong`
 (deliberately wrong levels), `test_network` (`tcp_port`),
-`test_write` (`path`, `real_home`), `test_loop`, `test_memory` (`mib`), `test_dirty_output` (adds an unknown key),
+`test_write` (`path`, `real_home`, optional `real_home_stop`), `test_loop`, `test_memory` (`mib`), `test_dirty_output` (adds an unknown key),
 `test_hostile` (`mode` ∈ environment, symlink, disk, write, fork, cpu, stdout, ok_then_crash, with their keys).
 
 ## 4. Output (port → host), file `output.json`

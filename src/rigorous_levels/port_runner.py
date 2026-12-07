@@ -211,14 +211,30 @@ def port_test_write(r):
             results.append(f"WRITTEN {p}")
         except OSError as e:
             results.append(f"blocked {p}: {type(e).__name__}")
+    home = r["truncation"]["real_home"]
     try:                     # listing, not isdir: Seatbelt allows file-read-metadata everywhere (existence is visible)
-        entries = sorted(os.listdir(r["truncation"]["real_home"]))
+        os.listdir(home)
         visible = True
     except OSError:
-        entries, visible = [], False
+        visible = False
     results.append(f"real_home_visible={visible}")
-    # what is listed: an interpreter under the home (uv, pyenv) is mounted piece by piece, so its first folder shows
-    results.append("real_home_entries=" + "/".join(entries[:20]))
+    # an interpreter under the home (uv, pyenv) is mounted piece by piece and bwrap creates the path to each piece, so
+    # the home is listable. "real_home_stop" names those pieces: the walk follows only the folders that lead to one,
+    # never enters a piece, and reports everything else it meets and how many pieces it reached
+    stop = [p for p in str(r["truncation"].get("real_home_stop", "")).split(os.pathsep) if p]
+    extra, reached = [], set()
+    for root, dirs, files in os.walk(home):
+        leading = []
+        for n in sorted(dirs + files):
+            p = os.path.join(root, n)
+            if p in stop:
+                reached.add(p)
+            elif any(q.startswith(p + os.sep) for q in stop):
+                leading.append(n)
+            else:
+                extra.append(os.path.relpath(p, home)[:40])
+        dirs[:] = [n for n in dirs if n in leading]
+    results.append(f"real_home_extra={json.dumps(extra[:3])}; real_home_pieces={len(reached)}")
     results.append(f"pid={os.getpid()}")                       # new PID namespace: a small pid
     raise RuntimeError("; ".join(results))
 
