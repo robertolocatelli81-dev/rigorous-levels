@@ -13,4 +13,4 @@ Not a vulnerability, but welcome as a public issue: a wrong number with a non-OK
 
 There is no bug bounty.
 
-Supported versions: only the latest commit of the default branch until a first release is published.
+Supported versions: the latest release and the latest commit of the default branch.

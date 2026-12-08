@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "rigorous-levels"
 dynamic = ["version"]
-description = "Guaranteed eigenvalue intervals for the charge-basis rotor (transmon, cos mφ), the spherical rotor and the 1Σ molecule (hyperfine, Zeeman, Stark), a convergence warning for scqubits, a sandboxed multiport for external solvers, and the guaranteed error of the Duffing model"
+description = "Guaranteed eigenvalue intervals for the charge-basis rotor (transmon, cos mφ), the spherical rotor, the 1Σ molecule (hyperfine, Zeeman, Stark), the Mathieu characteristic values, the fluxonium and a transmon coupled to a resonator, a convergence warning for scqubits, a sandboxed multiport for external solvers, and the guaranteed error of the Duffing model"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
