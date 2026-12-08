@@ -229,7 +229,7 @@ Measured (2026-11-11, bench/matrix_elements.py and tests): widths 1e-14 … 1e-1
 (⟨j|n|j⟩ = ½ at n_g = ½, 0 at n_g = 0; ⟨0|cos φ|1⟩ = 0 at n_g = 0) inside; a vector of another rotor gives no bound
 (OutOfDomain), a vector mixed with 1e-4 of its neighbour widens the enclosure to ≈ 1e-4 and keeps the truth inside.
 
-## Transmon coupled to a resonator (0.4.0, in progress)
+## Transmon coupled to a resonator (0.4.0)
 
 `rigorous_levels.coupled_resonator`: on ℓ²(ℤ) ⊗ ℓ²(ℕ), sites (n, k),
 

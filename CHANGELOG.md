@@ -1,10 +1,11 @@
 # Changelog
 
-All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2026-11-12 (GitHub release with attested wheel and sdist; on PyPI since 2026-11-14, the same files). 0.1.0 and 0.2.0 were never
-released. 0.3.1 is dated 2026-11-22, the day its version number was set; it is released when the tag `v0.3.1` has its
-GitHub release.
+All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2026-11-12 (GitHub release with attested wheel and sdist; on PyPI since 2026-11-14, the same files) and
+0.3.1 on 2026-11-22 (GitHub release with wheel and sdist; on PyPI since the same day, the same files). 0.1.0 and 0.2.0
+were never released. 0.4.0 is dated 2026-12-08, the day its version number was set; it is released when the tag
+`v0.4.0` has its GitHub release.
 
-## Unreleased
+## 0.4.0 — 2026-12-08
 
 ### A transmon coupled to a resonator: guaranteed joint levels and proven dressed labels (2026-12-06)
 

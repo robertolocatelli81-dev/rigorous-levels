@@ -66,6 +66,9 @@ guaranteed_levels, ...`; the Italian names of 0.2.0 are deprecated aliases that 
    When the proof does not apply, `OutOfDomain` with the reason and no number. **Parameters with an uncertainty**
    (`RotorBall`, `guaranteed_levels_over_box`): E_C and the cosine coefficients as intervals, the level guaranteed
    over the whole box with two computations (monotonicity in E_C, Weyl's inequality in the coefficients).
+   **A transmon coupled to a resonator** (`guaranteed_coupled_levels`, `guaranteed_dressed_levels`, 0.4.0): the joint
+   levels with the truncation of both the charge and the photon basis in the proof, and the level carrying a label
+   (photons, j) only with a proof that the label is right, otherwise a `Refusal` with the reason.
    **From the object you already have** (`guaranteed_from_scqubits`): a `scqubits.Transmon` or `Fluxonium` gives the
    guaranteed intervals of its H and the verdict on its own levels at its own cutoff, in one line.
    **Matrix elements** (`guaranteed_matrix_element`): ⟨v_i|n|v_j⟩, ⟨v_i|cos mφ|v_j⟩, ⟨v_i|sin mφ|v_j⟩ between the
@@ -302,7 +305,7 @@ green copy of this tree on 2026-11-11, 20 killed, 2 declared equivalent (`CHANGE
 author's repository on 2026-11-10/11 (rotor 8 of 8; sphere 16 of 16 + 14 of 14; molecule 24 of 24 + 21 of 21; adapter
 18 of 18; multiport 23 of 24 + 1 equivalent; Duffing 22 of 24 + 2 equivalent).
 
-**Transmon coupled to a resonator, measured on 2026-12-06** (unreleased; `rigorous_levels.coupled_resonator`,
+**Transmon coupled to a resonator, measured on 2026-12-06** (0.4.0; `rigorous_levels.coupled_resonator`,
 preregistered before the measurements, argument in docs/PROOF.md): H = 4E_C(n − n_g)² + Σ c_m cos mφ + Ω a†a +
 G n(a + a†), the model of Willsch et al. (Nat. Phys. 20, 815; dataset doi:10.26165/JUELICH-DATA/LGRHUH, CC0). On its
 24 devices, three potential models each, n_g = 0 and ½: 144 of 144 calls GUARANTEED with 16 joint levels, 0 of 2304
@@ -359,7 +362,7 @@ in Python floats, IEEE operations only, fixed order); before, they came from num
 changed with the BLAS kernel (measured 2026-11-12 on commit f9867d8: three different hashes with
 `OPENBLAS_CORETYPE` Haswell, Prescott and Nehalem on one machine; in CI two values on Linux x86-64 runners and one
 more each on ARM64, macOS, Windows). `python -m rigorous_levels.reproduce --hash` prints the sha256 of a fixed set of exact
-enclosures, one per guaranteed module of 0.3.x (`reproduce.determinism_parts()`; the coupled resonator, unreleased,
+enclosures, one per guaranteed module of 0.3.x (`reproduce.determinism_parts()`; the coupled resonator, added in 0.4.0,
 has its strings fixed in `tests/test_coupled_resonator.py`, computed with the numpy/scipy eigen-solvers forbidden);
 `tests/test_determinism.py` fixes their
 strings (python-flint 0.9.0) and recomputes a set of intervals in fresh interpreters under three OpenBLAS kernels.
