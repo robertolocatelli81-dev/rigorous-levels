@@ -46,34 +46,34 @@ made in Arb and was not affected. The value is now a double not above the bound.
 
 ### A record of a guaranteed computation, recomputable, for a signed ledger (pq-scitt)
 
-New module `record` (standard library and this package only): `make_record(name, input)` runs one of the nine
-guaranteed computations (`guaranteed_levels`, `guaranteed_coupled_levels`, `guaranteed_dressed_levels`,
+New module `record` (standard library and this package only): `make_record(name, input)` runs one of the nine guaranteed
+computations (`guaranteed_levels`, `guaranteed_coupled_levels`, `guaranteed_dressed_levels`,
 `guaranteed_levels_over_box`, `guaranteed_fluxonium_levels`, `guaranteed_sphere_levels`, `guaranteed_molecule_levels`,
 `mathieu_value`, `guaranteed_matrix_element`) and returns a record `rigorous-levels-record/1`: the inputs (floats as
-their Python repr, exact and reversible), the producing version and the result (the decimal strings of the
-enclosures; Fractions as `p/q` where the package keeps no strings; the label, index, interval and proven overlap of
-each dressed label, or its refusal). The form is closed: an unknown or missing key at any level, a float that is not
-its canonical repr, a fraction not in lowest terms, a wrong type, a repeated JSON key, NaN, nesting beyond 32 or more
-than 1 MiB is refused with the reason. `check_record` recomputes with the installed version: `REPRODUCED` (identical),
-`CONTRADICTED` (an enclosure disjoint from the recomputed one) or `NOT_REPRODUCED` (anything else, with the reasons,
-among them whether each interval of the record contains the recomputed one). `ledger_entry` / `read_ledger` write and
-check the hash-chained JSONL entries {idx, ts, data, prev_hash, self_hash} that `pq-scitt verify-ledger` checks and
-`pq-scitt export` signs. Command line: `python -m rigorous_levels.record make SPEC [--append LEDGER]`, `check FILE`
-(exit 0 REPRODUCED, 1 otherwise, 2 refused).
+their Python repr, exact and reversible), the producing version and the result (the decimal strings of the enclosures;
+Fractions as `p/q` where the package keeps no strings; the label, index, interval and proven overlap of each dressed
+label, or its refusal). The form is closed: an unknown or missing key at any level, a float that is not its canonical
+repr, a fraction not in lowest terms, a wrong type, a repeated JSON key, NaN, nesting beyond 32 (brackets inside strings
+not counted) or more than 1 MiB is refused with the reason; `producer` is declared, not proven, and its package must be
+`rigorous-levels`. `check_record` recomputes with the installed version: `REPRODUCED` (identical; for a record of
+another version too, with the two versions in the reasons), `CONTRADICTED` (an enclosure disjoint from the recomputed
+one) or `NOT_REPRODUCED` (anything else, with the reasons, among them whether each interval of the record contains the
+recomputed one). `ledger_entry` / `read_ledger` write and check the hash-chained JSONL entries {idx, ts, data,
+prev_hash, self_hash} that `pq-scitt verify-ledger` checks and `pq-scitt export` signs. Command line: `python -m
+rigorous_levels.record make SPEC [--append LEDGER]`, `check FILE` (exit 0 REPRODUCED, 1 otherwise, 2 refused).
 
-Measured on 2026-12-09 (preregistered criteria): the nine computations REPRODUCED; a ledger of their nine records
-`PASS` with pq-scitt 0.2.1 and its ML-DSA-65 export verified (10 leaves), one bit changed at 6 positions of each
-leaf refused 60 times of 60 (`firma_receipt_non_valida` 40, `cbor_tag_ignoto` 10, `header_protetto_fuori_profilo`
-10), one interval changed in the ledger `FAIL`; a shifted interval `CONTRADICTED`, a widened one `NOT_REPRODUCED`
-with "contains"; of 600 random mutations of records the reader refused 504 and raised nothing else, and the 17
-mutated results that kept the form were recomputed, none `REPRODUCED`. 1 188 inputs at the edges of the form (in
-every numeric field integers from −2^53 to 2^53 and floats from 5e-324 to 1.8e308; 64 harmonics, 64 labels) with a
-deadline of 5 s: 363 results and 825 refusals, no other exception, none more than 2 s beyond the deadline. The
-decimal strings of a record have an exponent of at most
-4 digits and its fractions at most 2048 digits per term (a result with a longer exact end is refused by `make`: a
-matrix element with n_g = 1e-300). The CI installs pq-scitt 0.2.1 from its release wheel (sha256 of its SHA256SUMS,
-attestation checked) and runs the signed round trip on Linux, macOS and Windows (not in the free-threaded job, which
-does not install it).
+Measured on 2026-12-09 (preregistered criteria): the nine computations REPRODUCED; a ledger of their nine records `PASS`
+with pq-scitt 0.2.1 and its ML-DSA-65 export verified (10 leaves), one bit changed at 6 positions of each leaf refused
+60 times of 60 (`firma_receipt_non_valida` 40, `cbor_tag_ignoto` 10, `header_protetto_fuori_profilo` 10), one interval
+changed in the ledger `FAIL`; a shifted interval `CONTRADICTED`, a widened one `NOT_REPRODUCED` with "contains"; of 600
+random mutations of records the reader refused 507 and raised nothing else, and the 17 mutated results that kept the
+form were recomputed, none `REPRODUCED`. 1 188 inputs at the edges of the form (in every numeric field integers from
+−2^53 to 2^53 and floats from 5e-324 to 1.8e308; 64 harmonics, 64 labels) with a deadline of 5 s: 363 results and 825
+refusals, no other exception, none more than 2 s beyond the deadline. The decimal strings of a record have an exponent
+of at most 4 digits and its fractions at most 2048 digits per term (a result with a longer exact end is refused by
+`make`: a matrix element with n_g = 1e-300). The CI installs pq-scitt 0.2.1 from its release wheel (sha256 of its
+SHA256SUMS, attestation checked) and runs the signed round trip on Linux, macOS, Windows and in the free-threaded job
+(cryptography 50.0.1 has cp314t wheels); a job fails if the round trip was skipped.
 
 ## 0.4.0 — 2026-12-08
 

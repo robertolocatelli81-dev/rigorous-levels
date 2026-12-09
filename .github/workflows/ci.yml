@@ -253,10 +253,15 @@ jobs:
         run: |
           python -c 'import sys; print(sys.version, "GIL enabled:", sys._is_gil_enabled())'
           for p in numpy scipy python-flint sympy mpmath; do python -m pip install --only-binary=:all: "$p" || echo "NO WHEEL: $p"; done
+          # cryptography 50.0.1 has cp314t wheels and the pq-scitt wheel is pure Python: the same pinned lines as requirements/ci.txt
+          grep -E "^(cryptography|pq-scitt)" requirements/ci.txt > "$RUNNER_TEMP/pq.txt"
+          python -m pip install --only-binary=:all: -r "$RUNNER_TEMP/pq.txt"
           python -m pip install --no-deps .
       - name: Tests (modules whose dependency is missing are skipped with the reason)
         run: |
           cd tests
-          python -B -m unittest -v test_rotor_spectrum test_guaranteed_intervals test_spherical_rotor test_mathieu test_fluxonium test_generative_inputs test_determinism 2>&1 | tee ../unittest.log
+          python -B -m unittest -v test_rotor_spectrum test_guaranteed_intervals test_spherical_rotor test_mathieu test_fluxonium test_generative_inputs test_determinism test_record test_strings_outward 2>&1 | tee ../unittest.log
           test "${PIPESTATUS[0]}" -eq 0
+          # pq-scitt is installed above: the signed round trip must run here, not be skipped
+          grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
           cd .. && if python -c "import flint" 2>/dev/null; then echo "determinism hash: $(python -m rigorous_levels.reproduce --hash) (free-threaded 3.14t, python-flint $(python -c 'import flint; print(flint.__version__)'))"; else echo "determinism hash: not computed (python-flint has no wheel here)"; fi

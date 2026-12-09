@@ -106,7 +106,8 @@ class TestRecord(unittest.TestCase):
     def test_other_producer_version_is_named(self):
         rec = copy.deepcopy(self.recs["guaranteed_levels"])
         rec["producer"]["version"] = "0.0.1"
-        self.assertEqual(self.R.check_record(rec)["verdict"], "REPRODUCED")     # same result: the version is information
+        self.assertEqual(self.R.check_record(rec), {"verdict": "REPRODUCED",              # same result: the version is
+                                                    "reasons": [f"produced by 0.0.1, recomputed with {self.R._versions()['version']}"]})
         rec["result"]["intervals"][0][0] = "-9.0e+0"
         self.assertEqual(self.R.check_record(rec)["reasons"][0][:30], "produced by 0.0.1, recomputed ")
 
@@ -174,7 +175,9 @@ class TestRecord(unittest.TestCase):
             refused(with_(levels, path, 2 ** 53 + 1), "expected an integer")
             refused(with_(levels, path, -2 ** 53 - 1), "expected an integer")
         R.read_record(with_(levels, ("result", "N"), 2 ** 53))
-        for key in ("package", "version", "python-flint"):
+        for value in ("", "rigorous-level", "Rigorous-levels", "scqubits", 1):        # declared, but our format only
+            refused(with_(levels, ("producer", "package"), value), "expected one of")
+        for key in ("version", "python-flint"):
             refused(with_(levels, ("producer", key), ""), "1 to 512 characters")
             refused(with_(levels, ("producer", key), "v" * 513), "1 to 512 characters")
             R.read_record(with_(levels, ("producer", key), "v" * 512))
@@ -323,6 +326,18 @@ class TestRecord(unittest.TestCase):
         with self.assertRaises(R.RecordRefused):
             R.loads(b" " * (R.MAX_BYTES + 1))
 
+    def test_depth_not_lowered_by_strings(self):
+        """Brackets inside strings do not count: a string of "]" before 60 real levels let them pass (review
+        2026-12-09); escapes and brackets in strings at exactly MAX_DEPTH real levels stay accepted."""
+        R, d = self.R, self.R.MAX_DEPTH
+        for t in ('["' + "]" * 50 + '",' + "[" * 60 + "]" * 60 + "]",
+                  '["a\\"]]]]",' + "[" * d + "]" * d + "]",
+                  '{"k":"}}}}","v":' + "[" * d + "]" * d + "}"):
+            with self.assertRaisesRegex(R.RecordRefused, "nested beyond", msg=t[:40]):
+                R.loads(t)
+        for t in ('["a\\\\",' + "[" * (d - 1) + "]" * (d - 1) + "]", '["{{{{[[[[",' + "[" * (d - 1) + "]" * (d - 1) + "]"):
+            self.assertIsInstance(R.loads(t), list)
+
     def test_generative_form(self):
         """C5: 600 random mutations of valid records (keys, types, values, numeric strings) → RecordRefused or a valid
         form, never another exception; a mutation of the result that keeps the form never gives REPRODUCED."""
@@ -452,6 +467,7 @@ class TestCommandLine(unittest.TestCase):
             self.assertTrue(r.stderr.startswith("refused: "), r.stderr)
         self.assertEqual(self.run_cli("check", os.path.join(self.d, "missing")).returncode, 2)
         self.assertNotEqual(self.run_cli("chec", one).returncode, 0)
+        self.assertNotEqual(self.run_cli("make", spec, "--app", led).returncode, 0)     # no abbreviations
         with open(os.path.join(self.d, "spec2.json"), "w", encoding="utf-8") as f:
             json.dump({"computation": name, "input": SPECS[name], "note": "x"}, f)
         r = self.run_cli("make", os.path.join(self.d, "spec2.json"))
@@ -497,7 +513,6 @@ class TestCommandLine(unittest.TestCase):
     def R_ledger(data):
         from rigorous_levels import record
         return record.read_ledger(data)
-        self.assertNotEqual(self.run_cli("make", spec, "--app", led).returncode, 0)     # no abbreviations
 
 
 @unittest.skipUnless(FLINT and PQ_SCITT, "python-flint or pq-scitt absent")

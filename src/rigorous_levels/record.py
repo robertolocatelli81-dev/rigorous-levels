@@ -11,10 +11,14 @@ inputs (floats as their Python repr: exact and reversible), the version that pro
 decimal strings of the enclosures (Fractions as "p/q" where the package keeps no strings). `check` refuses anything
 outside that closed form, then recomputes with this installed version:
 
-- REPRODUCED      the recomputed result is identical, member for member;
+- REPRODUCED      the recomputed result is identical, member for member (a record of another version too: its
+                  reasons then name the two versions);
 - CONTRADICTED    an enclosure of the record is disjoint from the recomputed one: one of the two is wrong;
-- NOT_REPRODUCED  anything else (another version, a different state, a label proven on one side only), with the
+- NOT_REPRODUCED  any other difference (a different state, a label proven on one side only, ...), with the
                   reasons; for each enclosure it says whether the record's interval contains the recomputed one.
+
+`producer` is declared by whoever wrote the record, not proven: only the result is recomputed. Its package must be
+"rigorous-levels".
 
 Exit 0 for REPRODUCED, 1 for NOT_REPRODUCED and CONTRADICTED, 2 for a refused input. To reproduce a record exactly,
 recompute it with the version it names (`producer.version`).
@@ -292,7 +296,7 @@ COMPUTATIONS: Dict[str, Tuple[Dict, Dict, Callable, Callable]] = {
                                   {"interval": ("tuple", ["frac", "frac"]), "N": "int", "levels": _IV_RES},
                                   _element, _element_encl),
 }
-_PRODUCER = {"package": "str", "version": "str", "python-flint": "str"}
+_PRODUCER = {"package": ("enum", ("rigorous-levels",)), "version": "str", "python-flint": "str"}
 
 
 # ── strict JSON ─────────────────────────────────────────────────────────────
@@ -324,12 +328,25 @@ def loads(text, max_bytes: int = MAX_BYTES):
         s = text.decode("utf-8")
     except UnicodeDecodeError:
         raise RecordRefused("not UTF-8") from None
-    depth = 0
-    for ch in s:                          # brackets inside strings count too: over-counting only refuses more
-        depth += ch in "[{"
-        if depth > MAX_DEPTH:
-            raise RecordRefused(f"nested beyond {MAX_DEPTH} levels")
-        depth -= ch in "]}"
+    # Brackets inside strings are skipped: counting them let a string of "]" lower the depth and pass 60 levels.
+    # Exact on valid JSON; on invalid JSON json.loads refuses anyway.
+    depth, in_str, esc = 0, False, False
+    for ch in s:
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "[{":
+            depth += 1
+            if depth > MAX_DEPTH:
+                raise RecordRefused(f"nested beyond {MAX_DEPTH} levels")
+        elif ch in "]}":
+            depth -= 1
     try:
         return json.loads(s, object_pairs_hook=_no_dup, parse_constant=_no_constant)
     except RecordRefused:
@@ -405,8 +422,10 @@ def check_record(rec, deadline: Optional[float] = CHECK_SECONDS) -> Dict:
     read_record(rec)
     name = rec["computation"]
     got = _run(name, rec["input"], deadline)
+    v = _versions()["version"]
+    other = [] if rec["producer"]["version"] == v else [f"produced by {rec['producer']['version']}, recomputed with {v}"]
     if got == rec["result"]:
-        return {"verdict": REPRODUCED, "reasons": []}
+        return {"verdict": REPRODUCED, "reasons": other}
     mine, theirs = COMPUTATIONS[name][3](rec["result"]), COMPUTATIONS[name][3](got)
     disjoint, notes = [], []
     for key in mine:
@@ -422,9 +441,7 @@ def check_record(rec, deadline: Optional[float] = CHECK_SECONDS) -> Dict:
     notes += [f"{key}: proven by the recomputation, not in the record" for key in theirs if key not in mine]
     if disjoint:
         return {"verdict": CONTRADICTED, "reasons": disjoint + notes}
-    v = _versions()["version"]
-    if rec["producer"]["version"] != v:
-        notes.insert(0, f"produced by {rec['producer']['version']}, recomputed with {v}")
+    notes[:0] = other
     for k in rec["result"]:
         if k in got and k not in ("intervals", "interval", "labels", "levels") and rec["result"][k] != got[k]:
             notes.append(f"{k}: {rec['result'][k]!r} in the record, {got[k]!r} recomputed")
