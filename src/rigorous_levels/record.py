@@ -11,24 +11,29 @@ inputs (floats as their Python repr: exact and reversible), the version that pro
 decimal strings of the enclosures (Fractions as "p/q" where the package keeps no strings). `check` refuses anything
 outside that closed form, then recomputes with this installed version:
 
-- REPRODUCED      the recomputed result is identical, member for member (a record of another version too: its
-                  reasons then name the two versions);
+- REPRODUCED      the recomputed result is identical, member for member;
 - CONTRADICTED    an enclosure of the record is disjoint from the recomputed one: one of the two is wrong;
 - NOT_REPRODUCED  any other difference (a different state, a label proven on one side only, ...), with the
                   reasons; for each enclosure it says whether the record's interval contains the recomputed one.
 
+With any of the three verdicts, when the record names another version of this package or of python-flint than the
+installed ones, the first reasons name the two (a REPRODUCED record of another version has only those reasons).
+
 `producer` is declared by whoever wrote the record, not proven: only the result is recomputed. Its package must be
-"rigorous-levels".
+"rigorous-levels"; its two versions are 1 to 64 printable ASCII characters without spaces.
 
 Exit 0 for REPRODUCED, 1 for NOT_REPRODUCED and CONTRADICTED, 2 for a refused input. To reproduce a record exactly,
 recompute it with the version it names (`producer.version`).
 
 A ledger entry is {idx, ts, data, prev_hash, self_hash} with self_hash = SHA-256 of the canonical JSON (sort_keys,
 separators ',' ':') of the entry without self_hash, the form `pq-scitt verify-ledger` checks and `pq-scitt export`
-signs. The signature says who logged the record; the guarantee comes from recomputing it, not from the signature."""
+signs. The signature says who logged the record; the guarantee comes from recomputing it, not from the signature.
+`make --append` reads, checks and extends the ledger under the writers' lock of pq-scitt and OMEGA (the file
+LEDGER.scrittori.lock, which stays next to the ledger): two appends at the same time wait for each other."""
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import hashlib
 import json
@@ -36,6 +41,7 @@ import math
 import os
 import re
 import sys
+import time
 from decimal import Decimal
 from fractions import Fraction
 from typing import Callable, Dict, List, Optional, Tuple
@@ -47,6 +53,8 @@ MAX_BYTES = 1 << 20          # one record, or one ledger line
 MAX_LEDGER = 64 << 20
 MAX_DEPTH = 32
 CHECK_SECONDS = 300.0        # deadline of one recomputation in `check`
+LOCK_SECONDS = 120.0         # `make --append` waits this long for the writers' lock
+WRITERS_LOCK = ".scrittori.lock"      # the suffix pq-scitt (anchors.keytool.writers_lock) and OMEGA use
 
 # The form of guaranteed_intervals._decimal ("5e-1" when the end is a one-digit decimal). The exponent has at most
 # 4 digits: with 6, Fraction(Decimal("1.0e+999999")) is an integer of a million digits, and a 20 kB record of 600
@@ -55,6 +63,7 @@ _DEC = re.compile(r"\A(0|-?[1-9](\.[0-9]{1,64})?e[+-][0-9]{1,4})\Z")
 _FRAC = re.compile(r"\A-?(0|[1-9][0-9]{0,2047})(/[1-9][0-9]{0,2047})?\Z")
 _TS = re.compile(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 _HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
+_VER = re.compile(r"\A[!-~]{1,64}\Z")          # a declared version: printable ASCII, no space, no control character
 _ENTRY = {"idx", "ts", "data", "prev_hash", "self_hash"}
 
 
@@ -63,7 +72,7 @@ class RecordRefused(ValueError):
 
 
 # ── a closed schema language ────────────────────────────────────────────────
-# "f" canonical float repr · "int" · "str" (≤ 512 chars) · "dec" decimal string · "frac" "p/q" in lowest terms ·
+# "f" canonical float repr · "int" · "str" (≤ 512 chars) · "ver" · "dec" decimal string · "frac" "p/q" in lowest terms ·
 # ("enum", values) · ("list", spec, max) · ("tuple", [specs]) · ("null|", spec) · ("oneof", [dict specs]) · dict = closed
 def _check(x, spec, where: str):
     if isinstance(spec, dict):
@@ -91,6 +100,9 @@ def _check(x, spec, where: str):
     elif spec == "str":
         if not isinstance(x, str) or not 0 < len(x) <= 512:
             raise RecordRefused(f"{where}: expected a string of 1 to 512 characters")
+    elif spec == "ver":
+        if not isinstance(x, str) or not _VER.match(x):
+            raise RecordRefused(f"{where}: expected a version of 1 to 64 printable ASCII characters without spaces")
     elif spec == "dec":
         if not isinstance(x, str) or not _DEC.match(x):
             raise RecordRefused(f"{where}: expected a decimal string in the form of Intervals.strings")
@@ -296,7 +308,7 @@ COMPUTATIONS: Dict[str, Tuple[Dict, Dict, Callable, Callable]] = {
                                   {"interval": ("tuple", ["frac", "frac"]), "N": "int", "levels": _IV_RES},
                                   _element, _element_encl),
 }
-_PRODUCER = {"package": ("enum", ("rigorous-levels",)), "version": "str", "python-flint": "str"}
+_PRODUCER = {"package": ("enum", ("rigorous-levels",)), "version": "ver", "python-flint": "ver"}
 
 
 # ── strict JSON ─────────────────────────────────────────────────────────────
@@ -422,8 +434,12 @@ def check_record(rec, deadline: Optional[float] = CHECK_SECONDS) -> Dict:
     read_record(rec)
     name = rec["computation"]
     got = _run(name, rec["input"], deadline)
-    v = _versions()["version"]
-    other = [] if rec["producer"]["version"] == v else [f"produced by {rec['producer']['version']}, recomputed with {v}"]
+    here, there = _versions(), rec["producer"]
+    other = []
+    if there["version"] != here["version"]:
+        other.append(f"produced by {there['version']}, recomputed with {here['version']}")
+    if there["python-flint"] != here["python-flint"]:
+        other.append(f"produced with python-flint {there['python-flint']}, recomputed with {here['python-flint']}")
     if got == rec["result"]:
         return {"verdict": REPRODUCED, "reasons": other}
     mine, theirs = COMPUTATIONS[name][3](rec["result"]), COMPUTATIONS[name][3](got)
@@ -440,7 +456,7 @@ def check_record(rec, deadline: Optional[float] = CHECK_SECONDS) -> Dict:
                                        else "the intervals overlap; the record's does not contain the recomputed one"))
     notes += [f"{key}: proven by the recomputation, not in the record" for key in theirs if key not in mine]
     if disjoint:
-        return {"verdict": CONTRADICTED, "reasons": disjoint + notes}
+        return {"verdict": CONTRADICTED, "reasons": other + disjoint + notes}
     notes[:0] = other
     for k in rec["result"]:
         if k in got and k not in ("intervals", "interval", "labels", "levels") and rec["result"][k] != got[k]:
@@ -484,7 +500,7 @@ def read_ledger(data: bytes) -> List[Dict]:
         e = loads(line)
         if not isinstance(e, dict) or set(e) != _ENTRY:
             raise RecordRefused(f"line {i + 1}: expected the keys {sorted(_ENTRY)}")
-        if isinstance(e["idx"], bool) or e["idx"] != i:
+        if type(e["idx"]) is not int or e["idx"] != i:          # 0.0 == 0 and True == 1: the type first
             raise RecordRefused(f"line {i + 1}: idx, expected {i}")
         if e["prev_hash"] != prev:
             raise RecordRefused(f"line {i + 1}: prev_hash does not match the previous self_hash")
@@ -513,12 +529,42 @@ def _read_file(path: str, limit: int) -> bytes:
     return data
 
 
+@contextlib.contextmanager
+def _writers_lock(ledger: str, wait_s: float = LOCK_SECONDS):
+    """Exclusive lock on `<real path of the ledger>.scrittori.lock` (POSIX flock; Windows msvcrt.locking on its first
+    byte), as pq-scitt 0.2.1 `anchors.keytool.writers_lock` and OMEGA's PersistentLedger take it. Without it two
+    `make --append` at once read the same last entry and wrote the same idx twice: exit 0 from both and a ledger
+    that every later `check` and `--append` refused (2 ledgers of 8 with 6 processes, NEMESIS 2026-12-09)."""
+    path = os.path.realpath(ledger) + WRITERS_LOCK
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o600)
+    try:
+        deadline = time.monotonic() + wait_s
+        while True:
+            try:
+                if os.name == "nt":                         # pragma: no cover - run by test_record in the Windows job
+                    import msvcrt
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except (BlockingIOError, PermissionError):
+                if time.monotonic() >= deadline:
+                    raise RecordRefused(f"{path}: the writers' lock was not taken in {wait_s:g} s") from None
+                time.sleep(0.01)
+        yield path
+    finally:
+        os.close(fd)                                        # closing the descriptor releases the lock
+
+
 class _Once(argparse.Action):
-    """An option given twice is refused (argparse would keep the last one in silence)."""
+    """An option given twice, or with an empty value, is refused (argparse would keep the last one in silence)."""
 
     def __call__(self, parser, namespace, values, option_string=None):
         if getattr(namespace, self.dest) is not None:
             parser.error(f"{option_string} given more than once")
+        if values == "":
+            parser.error(f"{option_string}: expected a path, not an empty string")
         setattr(namespace, self.dest, values)
 
 
@@ -543,12 +589,13 @@ def main(argv=None) -> int:
             if a.append is None:
                 sys.stdout.write(json.dumps(rec, sort_keys=True, indent=1) + "\n")
                 return 0
-            old = _read_file(a.append, MAX_LEDGER) if os.path.exists(a.append) else None
-            prev = None if old is None else read_ledger(old)[-1]
-            # a ledger whose last line has no newline is valid: the new entry must not be glued to that line
-            sep = "" if old is None or old.endswith(b"\n") else "\n"
-            with open(a.append, "a", encoding="utf-8", newline="\n") as f:
-                f.write(sep + json.dumps(ledger_entry(rec, prev), sort_keys=True, separators=(",", ":")) + "\n")
+            with _writers_lock(a.append):         # read, check and append as one step
+                old = _read_file(a.append, MAX_LEDGER) if os.path.exists(a.append) else None
+                prev = None if old is None else read_ledger(old)[-1]
+                # a ledger whose last line has no newline is valid: the new entry must not be glued to that line
+                sep = "" if old is None or old.endswith(b"\n") else "\n"
+                with open(a.append, "a", encoding="utf-8", newline="\n") as f:
+                    f.write(sep + json.dumps(ledger_entry(rec, prev), sort_keys=True, separators=(",", ":")) + "\n")
             print(f"appended entry {0 if prev is None else prev['idx'] + 1} to {a.append}")
             return 0
         data = _read_file(a.file, MAX_LEDGER)
@@ -563,7 +610,7 @@ def main(argv=None) -> int:
         worst = 0
         for i, rec in enumerate(records):
             v = check_record(rec)
-            print(json.dumps({"record": i, **v}, ensure_ascii=False))
+            print(json.dumps({"record": i, **v}))     # ASCII: the reasons quote strings of the record
             worst = max(worst, 0 if v["verdict"] == REPRODUCED else 1)
         return worst
     except RecordRefused as e:

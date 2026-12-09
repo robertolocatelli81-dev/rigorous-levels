@@ -72,7 +72,8 @@ guaranteed_levels, ...`; the Italian names of 0.2.0 are deprecated aliases that 
    **From the object you already have** (`guaranteed_from_scqubits`): a `scqubits.Transmon` or `Fluxonium` gives the
    guaranteed intervals of its H and the verdict on its own levels at its own cutoff, in one line.
    **A record of the computation** (`rigorous_levels.record`, 0.5.0): any of the nine guaranteed computations (the
-   functions named in this item, `guaranteed_from_scqubits` excepted, with their default options) as
+   functions named in this item with their default options: `mathieu_a/mathieu_b` under the one name `mathieu_value`,
+   `guaranteed_from_scqubits` excepted) as
    a closed JSON record (inputs, version, enclosures) that `python -m rigorous_levels.record check` recomputes:
    `REPRODUCED`, `CONTRADICTED` (an enclosure disjoint from the recomputed one) or `NOT_REPRODUCED` with the reasons.
    The records go into a hash-chained ledger that [pq-scitt](https://github.com/robertolocatelli81-dev/pq-scitt)

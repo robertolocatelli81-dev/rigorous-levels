@@ -4,9 +4,11 @@
 caught (CONTRADICTED / NOT_REPRODUCED), anything outside the closed form is refused with a reason, the ledger entries
 carry the hash pq-scitt checks, and (when pq-scitt is installed) a ledger of records passes `pq-scitt verify-ledger`
 and its ML-DSA-65 export verifies, while one changed byte is refused."""
+import contextlib
 import copy
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import random
@@ -14,6 +16,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 import unittest.mock
 
@@ -110,6 +114,23 @@ class TestRecord(unittest.TestCase):
                                                     "reasons": [f"produced by 0.0.1, recomputed with {self.R._versions()['version']}"]})
         rec["result"]["intervals"][0][0] = "-9.0e+0"
         self.assertEqual(self.R.check_record(rec)["reasons"][0][:30], "produced by 0.0.1, recomputed ")
+        here = self.R._versions()
+        notes = [f"produced by 0.0.1, recomputed with {here['version']}",
+                 f"produced with python-flint 0.0.2, recomputed with {here['python-flint']}"]
+        rec["producer"]["python-flint"] = "0.0.2"                    # the library that computes is named too
+        v = self.R.check_record(rec)
+        self.assertEqual((v["verdict"], v["reasons"][:2]), ("NOT_REPRODUCED", notes))
+        rec["result"]["intervals"][0] = ["1.0e+6", "2.0e+6"]         # disjoint: the versions come first there too
+        v = self.R.check_record(rec)
+        self.assertEqual((v["verdict"], v["reasons"][:2]), ("CONTRADICTED", notes))
+        self.assertIn("disjoint", v["reasons"][2])
+        rec = copy.deepcopy(self.recs["guaranteed_levels"])
+        rec["producer"]["python-flint"] = "0.0.2"
+        self.assertEqual(self.R.check_record(rec), {"verdict": "REPRODUCED", "reasons": notes[1:]})
+        rec["result"]["intervals"][0] = ["1.0e+6", "2.0e+6"]
+        self.assertEqual(self.R.check_record(rec)["reasons"][0], notes[1])
+        rec["producer"]["python-flint"] = here["python-flint"]      # the same versions: no note
+        self.assertIn("disjoint", self.R.check_record(rec)["reasons"][0])
 
     def test_closed_form(self):
         R, base = self.R, self.recs["guaranteed_levels"]
@@ -177,10 +198,12 @@ class TestRecord(unittest.TestCase):
         R.read_record(with_(levels, ("result", "N"), 2 ** 53))
         for value in ("", "rigorous-level", "Rigorous-levels", "scqubits", 1):        # declared, but our format only
             refused(with_(levels, ("producer", "package"), value), "expected one of")
-        for key in ("version", "python-flint"):
-            refused(with_(levels, ("producer", key), ""), "1 to 512 characters")
-            refused(with_(levels, ("producer", key), "v" * 513), "1 to 512 characters")
-            R.read_record(with_(levels, ("producer", key), "v" * 512))
+        for key in ("version", "python-flint"):         # declared: printable ASCII, no space (the reasons quote them)
+            for value in ("", "v" * 65, "0.5.0 ", " 0.5.0", "0.5.0\n", "0.5\t0", "\x00", "\x7f", "0.5.0\u00e9",
+                          "\u009b2J", "\u202e", "\ud800", "\uff11", 5, None, ["0.5.0"]):
+                refused(with_(levels, ("producer", key), value), "printable ASCII")
+            for value in ("v" * 64, "0.5.1.dev3+g1a2b3c4", "?", "absent", "!", "~"):
+                R.read_record(with_(levels, ("producer", key), value))
         for value in ("2/4", "-0", "4/2", "0/5"):                          # both ends: never "low above high"
             refused(with_(elem, ("result", "interval"), [value, value]), "lowest terms")
         R.read_record(with_(elem, ("result", "interval"), ["1/2", "1/2"]))
@@ -337,6 +360,7 @@ class TestRecord(unittest.TestCase):
                 R.loads(t)
         for t in ('["a\\\\",' + "[" * (d - 1) + "]" * (d - 1) + "]", '["{{{{[[[[",' + "[" * (d - 1) + "]" * (d - 1) + "]"):
             self.assertIsInstance(R.loads(t), list)
+        self.assertEqual(R.loads("[" + ",".join(["[{}]"] * 50) + "]"), [[{}]] * 50)     # closed brackets are not levels
 
     def test_generative_form(self):
         """C5: 600 random mutations of valid records (keys, types, values, numeric strings) → RecordRefused or a valid
@@ -413,6 +437,15 @@ class TestRecord(unittest.TestCase):
                 R.read_ledger(data.replace(old, new, 1))
         with self.assertRaises(R.RecordRefused):
             R.read_ledger(b"")
+        for n, idx in ((0, 0.0), (1, 1.0), (1, True), (0, False), (1, "1")):    # 0.0 == 0 and True == 1 in Python: with
+            c = [dict(e0), dict(e1)]                                            # the chain recomputed read_ledger took
+            c[n]["idx"] = idx                                                   # the floats, which pq-scitt fails
+            c[0]["self_hash"] = _sha(c[0])
+            c[1]["prev_hash"] = c[0]["self_hash"]
+            c[1]["self_hash"] = _sha(c[1])
+            bad = "".join(json.dumps(e, sort_keys=True, separators=(",", ":")) + "\n" for e in c).encode()
+            with self.assertRaisesRegex(R.RecordRefused, f"line {n + 1}: idx", msg=repr(idx)):
+                R.read_ledger(bad)
         for ts in ("2026-12-09 12:00:00", "2026-12-09T12:00:00+00:00", 5):
             with self.assertRaises(R.RecordRefused):
                 R.ledger_entry(self.recs["mathieu_value"], e0, ts)
@@ -467,7 +500,9 @@ class TestCommandLine(unittest.TestCase):
             self.assertTrue(r.stderr.startswith("refused: "), r.stderr)
         self.assertEqual(self.run_cli("check", os.path.join(self.d, "missing")).returncode, 2)
         self.assertNotEqual(self.run_cli("chec", one).returncode, 0)
-        self.assertNotEqual(self.run_cli("make", spec, "--app", led).returncode, 0)     # no abbreviations
+        r = self.run_cli("make", spec, "--app", led)                                    # no abbreviations
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("unrecognized arguments: --app", r.stderr)
         with open(os.path.join(self.d, "spec2.json"), "w", encoding="utf-8") as f:
             json.dump({"computation": name, "input": SPECS[name], "note": "x"}, f)
         r = self.run_cli("make", os.path.join(self.d, "spec2.json"))
@@ -486,6 +521,91 @@ class TestCommandLine(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.d, "other.jsonl")))
         r = self.run_cli("make", spec, "--append", "")                   # an empty path is not "print the record"
         self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        self.assertIn("--append: expected a path", r.stderr)             # refused by the option, before any file
+
+    def test_declared_version_never_breaks_the_output(self):
+        """A record whose producer.version is a lone surrogate (valid JSON as an escape) was REPRODUCED and then
+        `check` fell in print with UnicodeEncodeError: exit 1, the code of NOT_REPRODUCED. A non-ASCII version did the
+        same where stdout is not UTF-8. Now the form refuses both; another version is named, in ASCII."""
+        spec, one = os.path.join(self.d, "spec.json"), os.path.join(self.d, "one.json")
+        with open(spec, "w", encoding="utf-8") as f:
+            json.dump({"computation": "mathieu_value", "input": SPECS["mathieu_value"]}, f)
+        rec = json.loads(self.run_cli("make", spec).stdout)
+        for version, rc in (("\ud800", 2), ("0.5.0\u2192x", 2), ("0.4.0", 0)):
+            rec["producer"]["version"] = version
+            with open(one, "w", encoding="ascii") as f:
+                json.dump(rec, f)
+            r = subprocess.run([sys.executable, "-m", "rigorous_levels.record", "check", one], capture_output=True,
+                               timeout=300, env=dict(os.environ, PYTHONIOENCODING="ascii"))
+            self.assertEqual(r.returncode, rc, r.stderr)
+            self.assertNotIn(b"Traceback", r.stderr)
+        self.assertIn(b'"verdict": "REPRODUCED", "reasons": ["produced by 0.4.0, recomputed with ', r.stdout)
+
+    def test_two_appends_at_once(self):
+        """Two `make --append` at the same time read the same last entry and wrote the same idx: both exit 0, and the
+        ledger refused by every later check (2 ledgers of 8 with 6 processes, review 2026-12-09). The ledger is now
+        read, checked and extended under the writers' lock."""
+        from rigorous_levels import record as R
+        spec, led = os.path.join(self.d, "spec.json"), os.path.join(self.d, "ledger.jsonl")
+        with open(spec, "w", encoding="utf-8") as f:
+            json.dump({"computation": "mathieu_value", "input": SPECS["mathieu_value"]}, f)
+        with R._writers_lock(os.path.join(self.d, "x", "..", ".", "ledger.jsonl")) as lock:    # one lock per real file,
+            self.assertEqual(lock, os.path.realpath(led) + ".scrittori.lock")                  # however it is named
+            with self.assertRaisesRegex(R.RecordRefused, "writers' lock was not taken in 0.2 s"):
+                with R._writers_lock(led, 0.2):
+                    self.fail("two writers inside")
+        with R._writers_lock(led, 0.2):                                  # released on exit
+            pass
+        inside, t0 = threading.Event(), []
+
+        def writer():
+            with R._writers_lock(led):
+                t0.append(time.monotonic())
+                inside.set()
+                time.sleep(0.5)
+
+        th = threading.Thread(target=writer)
+        th.start()
+        self.assertTrue(inside.wait(30))
+        with R._writers_lock(led, 30):                                   # a second writer waits for the first
+            self.assertGreater(time.monotonic() - t0[0], 0.4)
+        th.join()
+        seen, real_read, real_entry = [], R._read_file, R.ledger_entry
+
+        def held(what):
+            try:
+                with R._writers_lock(led, 0):
+                    seen.append((what, "not locked"))
+            except R.RecordRefused:
+                seen.append((what, "locked"))
+
+        def read(path, limit):
+            if path == led:
+                held("read")
+            return real_read(path, limit)
+
+        def entry(*a, **k):
+            held("entry")
+            return real_entry(*a, **k)
+
+        with unittest.mock.patch.object(R, "_read_file", read), unittest.mock.patch.object(R, "ledger_entry", entry), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual([R.main(["make", spec, "--append", led]) for _ in range(2)], [0, 0])
+        self.assertEqual(seen, [("entry", "locked"), ("read", "locked"), ("entry", "locked")])
+        with open(led, "rb") as f:
+            size = f.seek(0, 2)
+        with R._writers_lock(led, 0.2):                                  # and main released it
+            pass
+        ps = [subprocess.Popen([sys.executable, "-m", "rigorous_levels.record", "make", spec, "--append", led],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(6)]
+        outs = [p.communicate(timeout=300) + (p.returncode,) for p in ps]
+        self.assertEqual([o[2] for o in outs], [0] * 6, outs)
+        self.assertEqual(sorted(o[0].split()[2] for o in outs), list("234567"))     # "appended entry N": each its own
+        with open(led, "rb") as f:
+            data = f.read()
+        self.assertGreater(len(data), size)
+        self.assertEqual([e["idx"] for e in R.read_ledger(data)], list(range(8)))
+        self.assertEqual(self.run_cli("check", led).returncode, 0)
 
     def test_append_after_a_last_line_without_newline(self):
         """A ledger whose last line has no newline is valid (check: 0); the appended entry must not be glued to it

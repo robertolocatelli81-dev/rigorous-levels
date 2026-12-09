@@ -54,26 +54,35 @@ their Python repr, exact and reversible), the producing version and the result (
 Fractions as `p/q` where the package keeps no strings; the label, index, interval and proven overlap of each dressed
 label, or its refusal). The form is closed: an unknown or missing key at any level, a float that is not its canonical
 repr, a fraction not in lowest terms, a wrong type, a repeated JSON key, NaN, nesting beyond 32 (brackets inside strings
-not counted) or more than 1 MiB is refused with the reason; `producer` is declared, not proven, and its package must be
-`rigorous-levels`. `check_record` recomputes with the installed version: `REPRODUCED` (identical; for a record of
-another version too, with the two versions in the reasons), `CONTRADICTED` (an enclosure disjoint from the recomputed
-one) or `NOT_REPRODUCED` (anything else, with the reasons, among them whether each interval of the record contains the
-recomputed one). `ledger_entry` / `read_ledger` write and check the hash-chained JSONL entries {idx, ts, data,
-prev_hash, self_hash} that `pq-scitt verify-ledger` checks and `pq-scitt export` signs. Command line: `python -m
-rigorous_levels.record make SPEC [--append LEDGER]`, `check FILE` (exit 0 REPRODUCED, 1 otherwise, 2 refused).
+not counted) or more than 1 MiB is refused with the reason; `producer` is declared, not proven: its package must be
+`rigorous-levels`, its two versions (this package, python-flint) 1 to 64 printable ASCII characters without spaces.
+`check_record` recomputes with the installed version: `REPRODUCED` (identical), `CONTRADICTED` (an enclosure disjoint
+from the recomputed one) or `NOT_REPRODUCED` (anything else, with the reasons, among them whether each interval of the
+record contains the recomputed one); with any of the three, a record that names another version of this package or of
+python-flint has the two versions in its first reasons. `ledger_entry` / `read_ledger` write and check the
+hash-chained JSONL entries {idx, ts, data, prev_hash, self_hash} that `pq-scitt verify-ledger` checks and `pq-scitt
+export` signs (idx is an integer: 0.0 is refused, as pq-scitt fails it). Command line: `python -m
+rigorous_levels.record make SPEC [--append LEDGER]`, `check FILE` (exit 0 REPRODUCED, 1 otherwise, 2 refused; the
+output is ASCII). `make --append` reads, checks and extends the ledger under the writers' lock that pq-scitt 0.2.1
+takes (`LEDGER.scrittori.lock`, which stays next to the ledger): two appends at the same time wait for each other.
 
 Measured on 2026-12-09 (preregistered criteria): the nine computations REPRODUCED; a ledger of their nine records `PASS`
 with pq-scitt 0.2.1 and its ML-DSA-65 export verified (10 leaves), one bit changed at 6 positions of each leaf refused
 60 times of 60 (`firma_receipt_non_valida` 40, `cbor_tag_ignoto` 10, `header_protetto_fuori_profilo` 10), one interval
 changed in the ledger `FAIL`; a shifted interval `CONTRADICTED`, a widened one `NOT_REPRODUCED` with "contains"; of 600
-random mutations of records the reader refused 507 and raised nothing else, and the 17 mutated results that kept the
-form were recomputed, none `REPRODUCED`. 1 188 inputs at the edges of the form (in every numeric field integers from
-−2^53 to 2^53 and floats from 5e-324 to 1.8e308; 64 harmonics, 64 labels) with a deadline of 5 s: 363 results and 825
-refusals, no other exception, none more than 2 s beyond the deadline. The decimal strings of a record have an exponent
-of at most 4 digits and its fractions at most 2048 digits per term (a result with a longer exact end is refused by
-`make`: a matrix element with n_g = 1e-300). The CI installs pq-scitt 0.2.1 from its release wheel (sha256 of its
-SHA256SUMS, attestation checked) and runs the signed round trip on Linux, macOS, Windows and in the free-threaded job
-(cryptography 50.0.1 has cp314t wheels); a job fails if the round trip was skipped.
+random mutations of records the reader refused 509 and raised nothing else, and the 17 mutated results that kept the
+form were recomputed, none `REPRODUCED`. Six `make --append` started at once on one ledger, 8 rounds: 48 exits 0 and 8
+valid ledgers of 6 entries (without the lock: 2 of the 8 ledgers had the same idx twice, with exit 0 from the writers,
+and were refused by every later `check` and `--append`). 792 ledgers with one field of one entry changed (chain
+recomputed or not): none accepted by `read_ledger` that `pq-scitt verify-ledger` fails (5 before the type of idx was
+checked). 1 188 inputs at the edges of the form (in every numeric field integers from −2^53 to 2^53 and floats from
+5e-324 to 1.8e308; 64 harmonics, 64 labels) with a deadline of 5 s: 366 results and 822 refusals on 2026-12-09 (the
+refusals of the deadline are among them, so the split depends on the machine), no other exception, none more than 2 s
+beyond the deadline. The decimal strings of a record have an exponent of at most 4 digits and its fractions at most 2048
+digits per term (a result with a longer exact end is refused by `make`: a matrix element with n_g = 1e-300). The CI
+installs pq-scitt 0.2.1 from its release wheel (sha256 of its SHA256SUMS, attestation checked) and runs the signed round
+trip on Linux, macOS, Windows and in the free-threaded job (cryptography 50.0.1 has cp314t wheels); a job fails if the
+round trip was skipped.
 
 ## 0.4.0 — 2026-12-08
 
