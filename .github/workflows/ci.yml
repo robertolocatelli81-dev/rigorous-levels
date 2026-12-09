@@ -122,12 +122,14 @@ jobs:
           grep -A1 -E '^test_removal_without_proc \(' ../unittest.log | grep -E ' \.\.\. ok$' >/dev/null || { echo "fchmodat2: the test of the removal without /proc did not run"; exit 1; }
           cd .. && python -m rigorous_levels.reproduce && echo "determinism hash: $(python -m rigorous_levels.reproduce --hash) (linux-arm, python ${{ matrix.python }})"
 
-  # ── macOS (ARM64 runner): everything that is not a sandbox, plus the sandbox-exec engine (S1–S7) ──
+  # ── macOS (ARM64, and x86-64 on the Intel runners): everything that is not a sandbox, plus the sandbox-exec engine (S1–S7) ──
   macos:
-    runs-on: macos-latest
+    name: ${{ matrix.os == 'macos-latest' && 'macos' || matrix.os }} (${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [macos-latest, macos-15-intel, macos-26-intel]
         python: ["3.12", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -167,7 +169,17 @@ jobs:
           done
       - name: Install and test (the sandbox-exec S1 test must run)
         run: |
-          python -m pip install -r requirements/ci.txt
+          if [ "$(python -c 'import platform; print(platform.machine())')" = "x86_64" ]; then
+            # pq-scitt 0.2.1 declares cryptography>=50.0.1, which has no macOS x86-64 wheel: pip refuses the pair
+            # (ResolutionImpossible). Here pq-scitt is installed after the rest, without its dependencies
+            grep -vE "^pq-scitt" requirements/ci.txt > "$RUNNER_TEMP/base.txt"
+            grep -E "^pq-scitt" requirements/ci.txt > "$RUNNER_TEMP/pq.txt"
+            python -m pip install -r "$RUNNER_TEMP/base.txt"
+            python -m pip install --no-deps -r "$RUNNER_TEMP/pq.txt"
+          else
+            python -m pip install -r requirements/ci.txt
+          fi
+          python -c 'import cryptography, platform; print("cryptography", cryptography.__version__, platform.machine())'
           python -m pip install --no-deps .
           cd tests
           python -B -m unittest -v test_guaranteed_intervals test_rotor_spectrum test_scqubits_adapter test_spherical_rotor test_hyperfine_molecule test_duffing_vs_transmon test_multiport test_mathieu test_fluxonium test_parameter_balls test_matrix_elements test_cos4phi_origin test_examples test_generative_inputs test_deprecated_aliases test_spec_bounds test_determinism test_coupled_resonator test_record test_strings_outward 2>&1 | tee ../unittest.log
@@ -175,7 +187,7 @@ jobs:
           # pq-scitt is installed from requirements/ci.txt: the signed round trip must run here, not be skipped
           grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
           grep -qE "^test_s1_rete_bloccata \\(test_multiport\\.TestSandbox_sandbox_exec(\\.test_s1_rete_bloccata)?\\) \\.\\.\\. ok" ../unittest.log || { echo "sandbox-exec: the S1 test did not run"; exit 1; }
-          cd .. && python -m rigorous_levels.reproduce && echo "determinism hash: $(python -m rigorous_levels.reproduce --hash) (macos, python ${{ matrix.python }})"
+          cd .. && python -m rigorous_levels.reproduce && echo "determinism hash: $(python -m rigorous_levels.reproduce --hash) (${{ matrix.os }}, python ${{ matrix.python }})"
 
   # ── Windows: everything that is not a sandbox, plus the AppContainer + Job Object engine (S1–S7) ──
   windows:

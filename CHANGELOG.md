@@ -83,6 +83,9 @@ digits per term (a result with a longer exact end is refused by `make`: a matrix
 installs pq-scitt 0.2.1 from its release wheel (sha256 of its SHA256SUMS, attestation checked) and runs the signed round
 trip on Linux, macOS, Windows and in the free-threaded job (cryptography 50.0.1 has cp314t wheels); a job fails if the
 round trip was skipped.
+The CI also has macOS on Intel (macos-15-intel and macos-26-intel, Python 3.12 and 3.14; macos-latest is ARM64 only),
+with cryptography 48.0.1: from 49.0.0 on there is no macOS x86-64 wheel. pq-scitt 0.2.1 declares cryptography>=50.0.1,
+so on Intel it is installed with `--no-deps`.
 
 ## 0.4.0 — 2026-12-08
 
