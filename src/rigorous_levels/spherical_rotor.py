@@ -39,7 +39,7 @@ import numpy as np
 
 from rigorous_levels._compat import add_field_aliases
 from rigorous_levels._deterministic import tridiagonal_lowest
-from rigorous_levels.guaranteed_intervals import ArbMissing, DeadlineExceeded, Intervals, OutOfDomain, _flint, _refuse_overflow
+from rigorous_levels.guaranteed_intervals import ArbMissing, DeadlineExceeded, Intervals, OutOfDomain, _flint, _refuse_overflow, _decimal
 
 __all__ = ["SphericalRotor", "guaranteed_sphere_levels", "transition", "OutOfDomain", "ArbMissing", "DeadlineExceeded"]
 
@@ -226,7 +226,7 @@ def guaranteed_sphere_levels(r: SphericalRotor, k: int = 6, width: float = 1e-12
                     low, high, eta = res
                     w = max(float(a - b) for a, b in zip(high, low))
                     target = width * max(max(abs(float(b)) for b in low), r.B)
-                    strings = tuple((str(float(b)), str(float(a))) for b, a in zip(low, high))
+                    strings = tuple((_decimal(b, False), _decimal(a, True)) for b, a in zip(low, high))
                     return Intervals(low, high, strings, w, "GUARANTEED" if w <= target else "WIDE",
                                      L, p, eta, round(time.perf_counter() - t0, 3))
                 p *= 2

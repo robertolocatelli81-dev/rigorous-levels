@@ -42,7 +42,7 @@ from typing import Optional, Tuple
 import numpy as np
 
 from rigorous_levels._deterministic import tridiagonal_lowest
-from rigorous_levels.guaranteed_intervals import ArbMissing, DeadlineExceeded, OutOfDomain, _finite, _flint, _refuse_overflow
+from rigorous_levels.guaranteed_intervals import ArbMissing, DeadlineExceeded, OutOfDomain, _finite, _flint, _refuse_overflow, _decimal
 from rigorous_levels.spherical_rotor import _ball, _count_below
 
 __all__ = ["MathieuValue", "mathieu_value", "mathieu_a", "mathieu_b", "sector", "OutOfDomain", "ArbMissing",
@@ -193,7 +193,7 @@ def mathieu_value(kind: str, r: int, q, width: float = 1e-12, *, deadline: Optio
                     lo, hi, eta = res
                     w = float(hi - lo)
                     target = width * max(abs(float(lo)), 1.0)
-                    return MathieuValue(kind, int(r), qf, lo, hi, (str(float(lo)), str(float(hi))), w,
+                    return MathieuValue(kind, int(r), qf, lo, hi, (_decimal(lo, False), _decimal(hi, True)), w,
                                         GUARANTEED if w <= target else WIDE, K, p, eta, round(time.perf_counter() - t0, 3))
                 p *= 2
             if K >= K_limit:

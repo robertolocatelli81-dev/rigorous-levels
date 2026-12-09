@@ -22,7 +22,7 @@ FLINT = importlib.util.find_spec("flint") is not None
 # measured 2026-11-12 on Python 3.11–3.14 with OPENBLAS_CORETYPE Haswell, Prescott, Nehalem and the default.
 EXPECTED = {
     "transmon": "6537d65da09e",
-    "sphere": "39dbed32be42",
+    "sphere": "f53d16d42dc2",
     "mathieu": "ae89a27d5520",
     "fluxonium": "8a0a87d46568",
     "box": "3f1124812a13",

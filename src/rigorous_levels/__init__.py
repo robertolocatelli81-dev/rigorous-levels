@@ -9,13 +9,14 @@ error (rotor_spectrum); the scqubits convergence warning with the declared thres
 entry from scqubits objects (scqubits_adapter); a sandboxed multiport that runs external solvers inside one of the
 isolation engines and compares them with the intervals (multiport, port_runner, isolation); the guaranteed per-level
 error of the Duffing model against the transmon (duffing_vs_transmon); the transmon coupled to a resonator, joint
-levels and proven dressed labels (coupled_resonator).
+levels and proven dressed labels (coupled_resonator); a record of any of these guaranteed computations that anyone
+can recompute, carried by a hash-chained ledger that pq-scitt verifies and signs (record).
 
 The public English API is exposed here (`from rigorous_levels import Rotor, guaranteed_levels, ...`). The Italian module
 names of 0.2.0 are kept as deprecated aliases (DeprecationWarning). This package is not an external
 validator."""
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 from rigorous_levels.guaranteed_intervals import (GUARANTEED, WIDE, ArbMissing, DeadlineExceeded, Intervals, OutOfDomain,  # noqa: E402
                                            guaranteed_levels)

@@ -126,7 +126,9 @@ Weinstein–Stenger 1972.
   spin–spin) − (K_T + K_Q) − dE, where K_T + K_Q bounds the norm of the rank-2 terms on the whole space (sum of the
   norms of the spin components, sup|C²_q| ≤ 1) and dE the Stark term (sup|C¹₀| ≤ 1): a compression does not increase
   a norm, so C ≥ (diagonal blocks) − ‖R‖ − ‖S‖. That g is increasing from L + 1 on is checked with exact increments in
-  rational arithmetic (with D_c > 0 the model is defined on N ≤ N_fis, where the diagonal still grows; declared). If
+  rational arithmetic (with D_c > 0 the model is defined on N ≤ N_fis, where the diagonal still grows; declared;
+  since 0.5.0 the increment is evaluated at the first N, at the last N before the Zeeman step and at the last N,
+  which decide for every N between them because the increment is a concave cubic on each side of the step). If
   t = g(L+1) − ‖V‖²/η exceeds the upper bound of λ_j(H), then λ_j(H) ≥ λ_j(A − ηP_B) (Teschl Corollary 4.11).
 - **Counts.** "How many eigenvalues below x" by LDLᵀ in Arb balls on the tridiagonal (sphere) or banded (molecule)
   matrix; an uncertain pivot raises the precision or moves the point, never counts.

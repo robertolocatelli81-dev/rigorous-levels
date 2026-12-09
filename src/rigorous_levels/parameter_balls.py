@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Dict, Mapping, Optional, Tuple
 
-from rigorous_levels.guaranteed_intervals import GUARANTEED, WIDE, Intervals, OutOfDomain, guaranteed_levels
+from rigorous_levels.guaranteed_intervals import GUARANTEED, WIDE, Intervals, OutOfDomain, guaranteed_levels, _decimal
 from rigorous_levels.rotor_spectrum import InputRejected, Rotor
 
 __all__ = ["RotorBall", "guaranteed_levels_over_box", "OutOfDomain"]
@@ -164,7 +164,7 @@ def guaranteed_levels_over_box(ball: RotorBall, k: int = 6, width: float = 1e-12
         raise OutOfDomain(str(e)) from None
     low = tuple(min(ls[j] for ls in lows) - rho for j in range(k))
     high = tuple(max(hs[j] for hs in highs) + rho for j in range(k))
-    strings = tuple((str(float(a)), str(float(b))) for a, b in zip(low, high))
+    strings = tuple((_decimal(a, False), _decimal(b, True)) for a, b in zip(low, high))
     w = max(float(b - a) for a, b in zip(low, high))
     state = GUARANTEED if all(s == GUARANTEED for s in states) else WIDE
     return Intervals(low, high, strings, w, state, max(Ns), max(precs), float(rho), secs)

@@ -39,7 +39,7 @@ from typing import Optional, Tuple
 import numpy as np
 
 from rigorous_levels._deterministic import dense_lowest
-from rigorous_levels.guaranteed_intervals import ArbMissing, DeadlineExceeded, Intervals, OutOfDomain, _deadline_check, _flint, _refuse_overflow
+from rigorous_levels.guaranteed_intervals import ArbMissing, DeadlineExceeded, Intervals, OutOfDomain, _deadline_check, _flint, _refuse_overflow, _decimal
 from rigorous_levels.hyperfine_molecule import _count_below_banded
 
 __all__ = ["Fluxonium", "guaranteed_fluxonium_levels", "cos_matrix", "OutOfDomain", "ArbMissing", "DeadlineExceeded"]
@@ -253,7 +253,7 @@ def guaranteed_fluxonium_levels(f: Fluxonium, k: int = 6, width: float = 1e-10, 
                 if res is not None:
                     low, high, b = res
                     w = max(float(a - c) for a, c in zip(high, low))
-                    strings = tuple((str(float(c)), str(float(a))) for c, a in zip(low, high))
+                    strings = tuple((_decimal(c, False), _decimal(a, True)) for c, a in zip(low, high))
                     iv = Intervals(low, high, strings, w, GUARANTEED if w <= width else WIDE, N, p, b,
                                    round(time.perf_counter() - t0, 3))
                     if iv.state == GUARANTEED:

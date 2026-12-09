@@ -71,6 +71,13 @@ guaranteed_levels, ...`; the Italian names of 0.2.0 are deprecated aliases that 
    (photons, j) only with a proof that the label is right, otherwise a `Refusal` with the reason.
    **From the object you already have** (`guaranteed_from_scqubits`): a `scqubits.Transmon` or `Fluxonium` gives the
    guaranteed intervals of its H and the verdict on its own levels at its own cutoff, in one line.
+   **A record of the computation** (`rigorous_levels.record`, 0.5.0): any of the nine guaranteed computations (the
+   functions named in this item, `guaranteed_from_scqubits` excepted, with their default options) as
+   a closed JSON record (inputs, version, enclosures) that `python -m rigorous_levels.record check` recomputes:
+   `REPRODUCED`, `CONTRADICTED` (an enclosure disjoint from the recomputed one) or `NOT_REPRODUCED` with the reasons.
+   The records go into a hash-chained ledger that [pq-scitt](https://github.com/robertolocatelli81-dev/pq-scitt)
+   verifies and exports as SCITT Transparent Statements signed with ML-DSA-65: the signature says who logged a
+   record, the recomputation says that its intervals hold.
    **Matrix elements** (`guaranteed_matrix_element`): ⟨v_i|n|v_j⟩, ⟨v_i|cos mφ|v_j⟩, ⟨v_i|sin mφ|v_j⟩ between the
    eigenvectors, with the eigenvector error bounded by the exact residual over the gap of the guaranteed levels.
 2. **A float solver with a declared error** (`rotor_spectrum.spectrum`) and **the scqubits convergence warning**
@@ -366,6 +373,9 @@ enclosures, one per guaranteed module of 0.3.x (`reproduce.determinism_parts()`;
 has its strings fixed in `tests/test_coupled_resonator.py`, computed with the numpy/scipy eigen-solvers forbidden);
 `tests/test_determinism.py` fixes their
 strings (python-flint 0.9.0) and recomputes a set of intervals in fresh interpreters under three OpenBLAS kernels.
+Since 0.5.0 the strings of the sphere (and of four other modules) are rounded outwards (see the CHANGELOG), which
+changes the hash: `d566c74e61aa7bf59e5766ca4bcf379074aea61311fbaf1e0ea76e1eba1f14c9` measured on 2026-12-09 on
+Python 3.11.2, Linux x86-64. The measurements that follow are of 0.3.x and 0.4.0.
 Measured on 2026-11-12: `4d7d61cd2a17bd25f2a674a122436b2850800ef36927d9208c31cfd0bae3d403` on Python 3.11.2,
 3.12.15, 3.13.15 and 3.14.8, each with `OPENBLAS_CORETYPE` unset, Haswell, Prescott and Nehalem (16 of 16), Linux
 x86-64; a seeded probe of 309 inputs over all guaranteed modules gave identical strings under the three kernels and on

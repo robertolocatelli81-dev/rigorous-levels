@@ -363,6 +363,50 @@ class TestSpecificaNEMESIS(unittest.TestCase):
         self.assertFalse(MI._g_increasing(m, 6, 3))              # h(3) < 0: g(5) < g(4)
         self.assertTrue(MI._g_increasing(m, 6, 4))
 
+    def test_g_increasing_two_ends_equals_every_step(self):
+        """D > 0: the check at the ends of each run (concavity) gives the answer of the check at every N from L1 to
+        N_phys − 1, on seeded molecules with the step of z_N inside the run, before it and after it; and a small D
+        (N_phys ≈ 1.6e10: the step-by-step check never returned, whatever the deadline) answers at once."""
+        import random
+        import time
+
+        def every_step(m, dMF, L1):
+            I1, I2 = Fraction(m.two_I1, 2), Fraction(m.two_I2, 2)
+            a = abs(Fraction(m.c1)) * I1 + abs(Fraction(m.c2)) * I2
+            B, D, zN, Mmax = Fraction(m.B), Fraction(m.D), abs(Fraction(m.z_N)), MI._m_max(m, dMF)
+            return all(2 * B * (N + 1) - 4 * D * (N + 1) ** 3 - a - (zN if N + 1 <= Mmax else 0) >= 0
+                       for N in range(L1, m.N_phys))
+        rnd = random.Random(7)
+        seen = {True: 0, False: 0}
+        step_inside = 0
+        for _ in range(300):
+            B = rnd.choice([1.0, rnd.uniform(.1, 50)])
+            m = MI.SigmaMolecule(rnd.choice([0, 1, 2, 3, 7]), rnd.choice([0, 1, 2, 3, 7]), B=B, D=B / (2 * rnd.uniform(1, 4000)),
+                                 c1=rnd.choice([0.0, rnd.uniform(-5, 5) * B]), c2=rnd.choice([0.0, rnd.uniform(-5, 5) * B]),
+                                 z_N=rnd.choice([0.0, rnd.uniform(-60, 60) * B, rnd.uniform(-3, 3) * B]))
+            dMF = rnd.randint(-12, 12)
+            for L1 in sorted({*range(0, min(m.N_phys + 3, 30)), max(m.N_phys - 1, 0), m.N_phys, m.N_phys + 1}):
+                want = every_step(m, dMF, L1)
+                self.assertEqual(MI._g_increasing(m, dMF, L1), want, (m, dMF, L1))
+                seen[want] += 1
+                step_inside += L1 <= int(MI._m_max(m, dMF)) - 1 < m.N_phys - 1
+        self.assertTrue(seen[True] > 1000 and seen[False] > 1000 and step_inside > 500, (seen, step_inside))
+        # B = 1, D = 0.005: N_phys = 9, f(N + 1) = 1.98, …, 7.68 (N = 5), 7.14, 5.76 (N = 7), 3.42 (N = 8).
+        # Each of the three values decides alone: h < 0 only at the last N before the step (M_max = 8, z_N = 7),
+        # only at the last N (a = 5), only at L1 (a = 3, L1 = 0).
+        for m, dMF, L1 in ((MI.SigmaMolecule(2, 0, B=1.0, D=0.005, z_N=7.0), 14, 5),
+                           (MI.SigmaMolecule(2, 0, B=1.0, D=0.005, c1=5.0), 0, 5),
+                           (MI.SigmaMolecule(2, 0, B=1.0, D=0.005, c1=3.0), 0, 0)):
+            self.assertEqual(m.N_phys, 9)
+            self.assertEqual((every_step(m, dMF, L1), MI._g_increasing(m, dMF, L1)), (False, False), (m, dMF, L1))
+        self.assertTrue(MI._g_increasing(MI.SigmaMolecule(2, 0, B=1.0, D=0.005, c1=100.0), 0, 9))    # L1 ≥ N_phys: no N left
+        t = time.perf_counter()
+        self.assertTrue(MI._g_increasing(MI.SigmaMolecule(3, 7, B=490173994.326, D=1e-12, c1=98.4, c2=194.1), 12, 5))
+        iv = MI.guaranteed_molecule_levels(MI.SigmaMolecule(3, 7, B=490173994.326, D=1e-12, c1=98.4, c2=194.1, c3=192.4,
+                                                            c4=19019.0, eQq1=-809290.0, eQq2=59.0), 12, 2, deadline=60)
+        self.assertEqual(iv.state, "GUARANTEED")
+        self.assertLess(time.perf_counter() - t, 60)
+
     def test_parita_rifiutata_col_suo_motivo(self):
         """Mutante vivo: check di parità tolto → OutOfDomain con il reason sbagliato («non ha k stati»)."""
         with self.assertRaisesRegex(MI.OutOfDomain, "parity"):

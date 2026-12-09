@@ -54,7 +54,7 @@ import numpy as np
 from rigorous_levels._compat import add_field_aliases
 from rigorous_levels._deterministic import dense_lowest
 from rigorous_levels.guaranteed_intervals import (ArbMissing, DeadlineExceeded, Intervals, OutOfDomain, _ESTIMATE_DEADLINE,
-                                                 _estimate_check, _flint, _refuse_overflow)
+                                                 _estimate_check, _flint, _refuse_overflow, _decimal)
 
 __all__ = ["SigmaMolecule", "guaranteed_molecule_levels", "transition", "sector_dimension", "zeeman_hz",
            "OutOfDomain", "ArbMissing", "DeadlineExceeded"]
@@ -455,7 +455,18 @@ def _g_increasing(m: SigmaMolecule, dMF: int, L1: int) -> bool:
         return 2 * B * (N + 1) - 4 * D * (N + 1) ** 3 - a - (zN if N + 1 <= Mmax else 0)
     if D == 0:
         return h(L1) >= 0                       # h non-decreasing in N
-    return all(h(N) >= 0 for N in range(L1, m.N_phys))
+    # D > 0: h(N) = f(N + 1) − (|z_N| if N + 1 ≤ M_max else 0) with f(x) = 2Bx − 4Dx³ − a concave on x ≥ 1
+    # (f″ = −24Dx < 0). Let cut be the last N with N + 1 ≤ M_max. If h ≥ 0 at L1 and at cut, then f ≥ |z_N| ≥ 0
+    # between them (concavity); if moreover h ≥ 0 at the last N, then f ≥ 0 from cut to the last N. So three values
+    # give the answer of all(h(N) >= 0 for N in range(L1, N_phys)), which with D = 1e-12 (N_phys ≈ 1.6e10) never
+    # returned and looked at no deadline (NEMESIS 2026-12-09).
+    last = m.N_phys - 1
+    if L1 > last:
+        return True
+    ends, cut = {L1, last}, math.floor(Mmax) - 1
+    if L1 < cut < last:
+        ends.add(cut)
+    return all(h(N) >= 0 for N in ends)
 
 
 def _outer_bound(fl, m: SigmaMolecule, dMF: int, L: int, normV):
@@ -609,7 +620,7 @@ def guaranteed_molecule_levels(m: SigmaMolecule, two_MF: int, k: int = 4, width:
                     low, high, eta = res
                     w = max(float(a - b) for a, b in zip(high, low))
                     target = width * max(max(abs(float(b)) for b in low), m.B)
-                    strings = tuple((str(float(b)), str(float(a))) for b, a in zip(low, high))
+                    strings = tuple((_decimal(b, False), _decimal(a, True)) for b, a in zip(low, high))
                     iv = Intervals(low, high, strings, w, "GUARANTEED" if w <= target else "WIDE",
                                    L, p, eta, round(time.perf_counter() - t0, 3))
                     if iv.state == "GUARANTEED":

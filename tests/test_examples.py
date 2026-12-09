@@ -41,8 +41,8 @@ class TestExamples(unittest.TestCase):
     def test_mathieu_and_fluxonium(self):
         rc, out, err = run("mathieu_and_fluxonium.py")
         self.assertEqual(rc, 0, err)
-        self.assertIn("a_11(299): GUARANTEED ('123.99490539", out)
-        self.assertIn("b_3(91): GUARANTEED ('-89.98305807", out)
+        self.assertIn("a_11(299): GUARANTEED ('1.23994905395", out)    # outward 24-digit strings since 0.5.0
+        self.assertIn("b_3(91): GUARANTEED ('-8.99830580731", out)
         self.assertIn("fluxonium: GUARANTEED N = 117 f01 (MHz): ['13.8815576', '13.8815586']", out)
 
     @unittest.skipUnless(SCQUBITS, "scqubits absent")

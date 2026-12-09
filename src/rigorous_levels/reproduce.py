@@ -78,15 +78,16 @@ def _a11():
         return None
     from rigorous_levels import mathieu_a
     v = mathieu_a(11, 299.0)
-    ok = v.strings[0].startswith("123.9949") and v.state == "GUARANTEED"
+    ours = f"{float(v.low):.10f}"            # the strings are 24-digit decimals (since 0.5.0), the prefix reads the float
+    ok = ours.startswith("123.9949") and v.state == "GUARANTEED"
     try:
         from scipy.special import mathieu_a as sa
         import scipy
         s = float(sa(11, 299.0))
         return ok and (abs(s - 232.195) < 0.01 or tuple(int(x) for x in scipy.__version__.split(".")[:2]) >= (2, 0)), \
-            f"ours {v.strings[0][:12]}; scipy {scipy.__version__} gives {s:.3f}"
+            f"ours {ours}; scipy {scipy.__version__} gives {s:.3f}"
     except ImportError:
-        return ok, v.strings[0][:12]
+        return ok, ours
 
 
 @claim("Mathieu grid r ≤ 12, q = −400…400 step 0.5: 40 025 values, 40 025 GUARANTEED, 0 WIDE; scipy 1.17.1 and 1.18.1 wrong in 52, 2.0.0.dev in 0",

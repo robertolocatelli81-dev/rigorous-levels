@@ -506,6 +506,36 @@ class TestInputs(unittest.TestCase):
         low = [reference(0.3, {1: -15.0}, 6.0, 3.0, 0.0, 1, N, K)[0] for N, K in ((8, 8), (14, 20), (20, 40))]
         self.assertTrue(low[0] > low[1] + 5 > low[2] + 10, low)
 
+    def test_overlap_low_is_below_the_proven_bound_at_any_flint_precision(self):
+        """overlap_low is a lower bound: with flint's precision raised by the caller, float() of the lower end went to
+        the nearest double, above the bound about half of the times (positive control below)."""
+        import random
+
+        import flint
+
+        def exact(a):
+            m, e = a.mid().man_exp()
+            return Fraction(int(m)) * Fraction(2) ** int(e)
+        old = flint.ctx.prec
+        try:
+            for prec, expect_above in ((53, False), (64, True), (128, True)):
+                flint.ctx.prec = prec
+                rnd = random.Random(1)
+                above = 0
+                for _ in range(200):
+                    x = flint.arb(rnd.random()).sqrt() - flint.arb(rnd.random()) * flint.arb("1e-3")
+                    lo = exact(x.lower())
+                    above += Fraction(float(x.lower())) > lo
+                    got = C._float_below(flint, x)
+                    self.assertLessEqual(Fraction(got), lo, (prec, x))
+                    self.assertGreaterEqual(Fraction(math.nextafter(got, math.inf)), lo, (prec, x))   # and the nearest below
+                self.assertEqual(above > 50, expect_above, (prec, above))
+        finally:
+            flint.ctx.prec = old
+        with mock.patch.object(C, "_float_below", return_value=0.75) as below:        # and the dressed level uses it
+            d = C.guaranteed_dressed_levels(Rotor.transmon(0.3, 15.0), 6.0, 0.1, [(0, 0)], 1e-9)
+        self.assertEqual((d[(0, 0)].overlap_low, below.call_count), (0.75, 1))
+
     def test_tiny_weights_do_not_crash(self):
         """A cosine or a coupling so small that the Young weight underflows to 0: weight 1 (any weight > 0 is valid)."""
         self.assertEqual(C._share(Fraction(1, 10 ** 400)), 1)

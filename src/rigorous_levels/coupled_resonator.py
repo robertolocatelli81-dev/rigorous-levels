@@ -304,6 +304,15 @@ def guaranteed_coupled_levels(r, Omega: float, G: float, k: int = 8, width: floa
 
 
 # ── labels (k, j): docs/PROOF.md, "Labels of the dressed levels" ───────────────────────────────────────────────────
+def _float_below(fl, x) -> float:
+    """A double ≤ the lower end of the ball x. float() rounds to the nearest double: when the caller has raised
+    flint's precision above 53 bits the nearest double can be above the proven bound (10 of 20 labels at 64, 128 and
+    200 bits, NEMESIS 2026-12-09); at 53 bits the lower end is a double and nothing changes."""
+    lo = x.lower()
+    f = float(lo)
+    return math.nextafter(f, -math.inf) if fl.arb(f) > lo else f
+
+
 @dataclass(frozen=True)
 class DressedLevel:
     """The joint eigenvalue whose eigenvector has |⟨b_j ⊗ k, v⟩|² > ½ (b_j the TRUE bare-rotor eigenvector): the
@@ -452,7 +461,7 @@ def guaranteed_dressed_levels(r, Omega: float, G: float, labels, width: float = 
         lowb = ovl - e_b - e_v
         if not (lowb > 0 and lowb * lowb > half):
             raise OutOfDomain(f"label {(ph, j)}: overlap {ov_f:.6f} not proven above 1/√2 (mixed level)")
-        return DressedLevel(ph, j, idx, iv.low[idx], iv.high[idx], float(lowb.lower()))
+        return DressedLevel(ph, j, idx, iv.low[idx], iv.high[idx], _float_below(fl, lowb))
 
     for ph, j in labels:   # one refused label never hides the others
         try:
