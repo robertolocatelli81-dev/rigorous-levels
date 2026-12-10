@@ -83,9 +83,15 @@ digits per term (a result with a longer exact end is refused by `make`: a matrix
 installs pq-scitt 0.2.1 from its release wheel (sha256 of its SHA256SUMS, attestation checked) and runs the signed round
 trip on Linux, macOS, Windows and in the free-threaded job (cryptography 50.0.1 has cp314t wheels); a job fails if the
 round trip was skipped.
-The CI also has macOS on Intel (macos-15-intel and macos-26-intel, Python 3.12 and 3.14; macos-latest is ARM64 only),
-with cryptography 48.0.1: from 49.0.0 on there is no macOS x86-64 wheel. pq-scitt 0.2.1 declares cryptography>=50.0.1,
-so on Intel it is installed with `--no-deps`.
+The CI also has macOS 15 (macos-15, ARM64) and macOS on Intel (macos-15-intel and macos-26-intel), each with Python
+3.12 and 3.14; macos-latest is macOS 26 on ARM64 only. On Intel cryptography is 48.0.1: from 49.0.0 on there is no
+macOS x86-64 wheel. pq-scitt 0.2.1 declares cryptography>=50.0.1, so there it is installed with `--no-deps`.
+The first run on macOS 15 Intel (48398610886) was red on one test, `test_remove_tree_top_folder_never_through_a_link`: the
+test renames a folder of mode 000 to put a link in its place, and macOS 15 refuses to rename a folder whose owner has
+no write permission (modes 000 and 0500: `PermissionError`, on ARM64 and Intel; macOS 26 and Linux allow it; measured
+on 2026-12-10). The link was never put there, and `remove_tree`, which never raises, hid the error. The test now
+removes the empty folder instead of renaming it, and fails if the swap did not happen. The package is unchanged:
+`remove_tree` gives a folder the owner's rwx before it renames it.
 
 ## 0.4.0 — 2026-12-08
 

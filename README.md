@@ -376,7 +376,10 @@ has its strings fixed in `tests/test_coupled_resonator.py`, computed with the nu
 strings (python-flint 0.9.0) and recomputes a set of intervals in fresh interpreters under three OpenBLAS kernels.
 Since 0.5.0 the strings of the sphere (and of four other modules) are rounded outwards (see the CHANGELOG), which
 changes the hash: `d566c74e61aa7bf59e5766ca4bcf379074aea61311fbaf1e0ea76e1eba1f14c9` measured on 2026-12-09 on
-Python 3.11.2, Linux x86-64. The measurements that follow are of 0.3.x and 0.4.0.
+Python 3.11.2, Linux x86-64, and printed by the 18 jobs of CI run 48398610886 (commit 747be45, 2026-12-09) that came
+to it: Linux x86-64 (3.10–3.14, three stack sizes), Linux ARM64, macOS 26 on ARM64 and on Intel, Windows and
+free-threaded 3.14t. The other two, macOS 15 on Intel, stopped before it at a test of the removal of a folder,
+corrected since (see the CHANGELOG). The measurements that follow are of 0.3.x and 0.4.0.
 Measured on 2026-11-12: `4d7d61cd2a17bd25f2a674a122436b2850800ef36927d9208c31cfd0bae3d403` on Python 3.11.2,
 3.12.15, 3.13.15 and 3.14.8, each with `OPENBLAS_CORETYPE` unset, Haswell, Prescott and Nehalem (16 of 16), Linux
 x86-64; a seeded probe of 309 inputs over all guaranteed modules gave identical strings under the three kernels and on
@@ -389,8 +392,9 @@ round-to-nearest without flush-to-zero in the process.
 CI: the workflow of 0.3.0 (`.github/workflows/ci.yml`: Linux x86-64 3.10–3.14 with three stack sizes and the
 bwrap/podman/docker engines, Linux ARM64, macOS, Windows, free-threaded 3.14t): run 43177561844 on commit 22a5b37
 (branch dev-0.3, 2026-11-12), 16 of 16 jobs green (364 tests on Linux x86-64, 354 on macOS and Windows, 322 on Linux
-ARM64, 100 on 3.14t). The last green run of the published code is 43075004652 on commit 7beff99 (0.2.0, 2026-11-11,
-Python 3.10–3.14, 161 tests each).
+ARM64, 100 on 3.14t).
+Run 48002091089 on commit 4dfa57a (0.4.0, 2026-12-08): all jobs green. Since 0.5.0 also macOS 15 on ARM64, and macOS
+15 and 26 on Intel.
 
 ## Limits
 

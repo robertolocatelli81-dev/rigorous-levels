@@ -2781,16 +2781,18 @@ class TestWorkFolderClosed20261120(unittest.TestCase):
         os.chmod(vdir, 0o500)
         top = tempfile.mkdtemp(dir=self.d)
         os.chmod(top, 0o000)
-        real_chmod, calls = os.chmod, []
+        real_chmod, calls, swapped = os.chmod, [], []
 
         def chmod(path, mode, *a, **k):
             calls.append((path, k.get("follow_symlinks", True)))
             if len(calls) == 1:                                   # the name becomes a link right before the change
-                os.rename(top, top + ".moved")
+                os.rmdir(top)                                     # not a rename: macOS 15 refuses it for 000
                 os.symlink(vdir, top)
+                swapped.append(top)
             return real_chmod(path, mode, *a, **k)
         with mock.patch.object(isolation.os, "chmod", chmod), mock.patch.object(isolation, "REMOVE_PAUSES", ()):
             isolation.remove_tree(top)
+        self.assertEqual(swapped, [top])                          # remove_tree hides an error of the swap itself
         self.assertEqual(len(calls), 1, calls)
         if hasattr(os, "O_PATH"):
             by_fd = str(calls[0][0]).startswith("/proc/self/fd/") or calls[0][1] is False
@@ -2883,9 +2885,9 @@ class TestWorkFolderClosed20261120(unittest.TestCase):
 
         def swap_open(path, flags, *a, **k):
             if path == "p" and flags & os.O_PATH and not done:
-                done.append(1)
-                os.rename(os.path.join(top, "p"), os.path.join(top, "p.moved"))   # same parent: allowed for 000
+                os.rename(os.path.join(top, "p"), os.path.join(top, "p.moved"))   # same parent: Linux allows it for 000
                 os.symlink(vdir, os.path.join(top, "p"))
+                done.append(1)                                    # after the swap: remove_tree hides an error of it
             return real_open(path, flags, *a, **k)
         with mock.patch.object(isolation.os, "open", swap_open):
             isolation.remove_tree(top)
