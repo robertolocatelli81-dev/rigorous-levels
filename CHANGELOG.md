@@ -95,6 +95,9 @@ unchanged: it gives a folder the owner's rwx before it renames it.
 Unused imports and one unused variable removed (5 modules, 3 test files); `test_fluxonium.py` and `test_mathieu.py` had
 a class after `unittest.main()`, which `python tests/test_mathieu.py` did not run (the CI, with `-m unittest`, did). The
 CI runs `ruff check` (0.15.12) with the rules of `pyproject.toml`.
+The CI tests scqubits 5.0 (released on 2026-12-07) on Python 3.11 and later, on macOS too (4.3.1 required scipy ≤ 1.13.1
+there and its tests were skipped), and 4.3.1 on Python 3.10. The counts of the README on scqubits, measured again with
+5.0, are the same. `docs/PROOF.md`: prior art searched again on 2026-12-10.
 
 ## 0.4.0 — 2026-12-08
 

@@ -278,6 +278,9 @@ absolute errors are 4.2e-6 … 1.3e-4 GHz: wrong by the absolute criterion below
 2026-11-11 and 2026-11-12 with the absolute criterion (error > 1e-6 GHz, `bench/check_200.py`, `python -m rigorous_levels.reproduce --full`):
 wrong in 70 of 200 at E_J/E_C ≥ 5542, all 70 flagged, 0 false alarms, 0 missed; with the float floor as criterion
 (32·eps·‖H‖) 76 of 200 are outside the intervals; in the device regime (E_J/E_C ≤ 1000) 0 of 200 at either criterion.
+Measured again on 2026-12-10 with scqubits 5.0 (released on 2026-12-07; Python 3.13.15, numpy 2.5.4, scipy 1.18.1): the
+same counts (65, 70 and 76 of 200, 0 of 200 in the device regime), 1000 of 1000 matrix elements and 16 of 16 fluxonium
+levels inside.
 
 **Measured on 2026-11-11 on this tree, re-measured on 2026-11-12 after the deterministic estimates** (rows of
 `bench/mathieu_vs_scipy.py`, `bench/fluxonium_devices.py`, `bench/matrix_elements.py`, `bench/parameter_balls.py`;
@@ -376,10 +379,9 @@ has its strings fixed in `tests/test_coupled_resonator.py`, computed with the nu
 strings (python-flint 0.9.0) and recomputes a set of intervals in fresh interpreters under three OpenBLAS kernels.
 Since 0.5.0 the strings of the sphere (and of four other modules) are rounded outwards (see the CHANGELOG), which
 changes the hash: `d566c74e61aa7bf59e5766ca4bcf379074aea61311fbaf1e0ea76e1eba1f14c9` measured on 2026-12-09 on
-Python 3.11.2, Linux x86-64, and printed by the 18 jobs of CI run 48398610886 (commit 747be45, 2026-12-09) that came
-to it: Linux x86-64 (3.10–3.14, three stack sizes), Linux ARM64, macOS 26 on ARM64 and on Intel, Windows and
-free-threaded 3.14t. The other two, macOS 15 on Intel, stopped before it at a test of the removal of a folder,
-corrected since (see the CHANGELOG). The measurements that follow are of 0.3.x and 0.4.0.
+Python 3.11.2, Linux x86-64, and printed by all 22 jobs of CI run 48447613162
+(commit 6991560, 2026-12-10): Linux x86-64 (3.10–3.14, three stack sizes), Linux ARM64, macOS 15 and 26, each on ARM64
+and on Intel, Windows and free-threaded 3.14t. The measurements that follow are of 0.3.x and 0.4.0.
 Measured on 2026-11-12: `4d7d61cd2a17bd25f2a674a122436b2850800ef36927d9208c31cfd0bae3d403` on Python 3.11.2,
 3.12.15, 3.13.15 and 3.14.8, each with `OPENBLAS_CORETYPE` unset, Haswell, Prescott and Nehalem (16 of 16), Linux
 x86-64; a seeded probe of 309 inputs over all guaranteed modules gave identical strings under the three kernels and on
@@ -393,8 +395,8 @@ CI: the workflow of 0.3.0 (`.github/workflows/ci.yml`: Linux x86-64 3.10–3.14 
 bwrap/podman/docker engines, Linux ARM64, macOS, Windows, free-threaded 3.14t): run 43177561844 on commit 22a5b37
 (branch dev-0.3, 2026-11-12), 16 of 16 jobs green (364 tests on Linux x86-64, 354 on macOS and Windows, 322 on Linux
 ARM64, 100 on 3.14t).
-Run 48002091089 on commit 4dfa57a (0.4.0, 2026-12-08): all jobs green. Since 0.5.0 also macOS 15 on ARM64, and macOS
-15 and 26 on Intel.
+Run 48002091089 on commit 4dfa57a (0.4.0, 2026-12-08): all 16 jobs green. Since 0.5.0 also macOS 15 on ARM64, and macOS
+15 and 26 on Intel: run 48447613162 on commit 6991560 (2026-12-10), all 22 jobs green.
 
 ## Limits
 

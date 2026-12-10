@@ -69,7 +69,7 @@ def _import_scqubits():
     try:
         import scqubits as sq            # lazy import: optional dependency
     except ImportError as e:
-        raise ScqubitsMissing(f"scqubits is not installed ({e}); install scqubits==4.3.1 or use "
+        raise ScqubitsMissing(f"scqubits is not installed ({e}); install scqubits>=4.3.1 or use "
                               f"rigorous_levels.rotor_spectrum.spectrum") from None
     sq.settings.PROGRESSBAR_DISABLED = True
     return sq

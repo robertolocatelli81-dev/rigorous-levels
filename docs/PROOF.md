@@ -110,6 +110,14 @@ the truncation (searched: scqubits and CircuitQ, documentation and papers; SQcir
 web search, without reading their code). Not consulted (paywall): Volkmer 2004, Nagatou 2008, Shivakumar 1987,
 Weinstein–Stenger 1972.
 
+Search of 2026-12-10 (the four papers of 2026 that follow: abstracts read): bounds that include the truncation exist for
+more general Schrödinger operators than the ones here, on R² (Liu, arXiv:2603.27823) and for the ground state on R³ with
+Coulomb potentials, verified in interval arithmetic with released code (Liu, arXiv:2608.25760); without the verification
+of rounding or of the integrals: Liu, arXiv:2605.05177, and Gräßle, Hauck, Liang, arXiv:2611.03567. There are also
+eigenvalues of single problems certified with Arb (Colbrook, arXiv:2606.23821). scqubits 5.0 (release notes read) gives
+no bound on the truncation. Again no tool for superconducting-qubit spectra with such intervals was found; the search
+was on arXiv, PyPI, GitHub and the web, and is not exhaustive.
+
 ## The same argument on the sphere and for the molecule (0.2.0)
 
 `rotore_sferico_garantito` (H = B N(N+1) − D_c [N(N+1)]² − dE cos θ, fixed M) and `molecola_iperfine_garantita`
