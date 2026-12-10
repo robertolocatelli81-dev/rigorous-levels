@@ -21,7 +21,6 @@ import importlib.util
 import os
 import sys
 import time
-from fractions import Fraction
 from typing import Callable, List, Optional, Tuple
 
 README = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "README.md")

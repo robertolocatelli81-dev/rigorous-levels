@@ -108,7 +108,6 @@ class TestChargeOffsetInterval(unittest.TestCase):
         """NEMESIS 0.3.0: the midpoint (lo + hi)/2 is rounded; ρ = Σ(hi − lo)/2 then missed one end by up to half an
         ulp (49 914 of 100 000 random boxes). ρ is now measured from the midpoint actually used."""
         import random
-        from fractions import Fraction
         rnd = random.Random(1)
         for _ in range(2000):
             lo = -rnd.uniform(1, 50)

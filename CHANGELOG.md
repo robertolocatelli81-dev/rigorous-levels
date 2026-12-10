@@ -90,8 +90,11 @@ The first run on macOS 15 Intel (48398610886) was red on one test, `test_remove_
 test renames a folder of mode 000 to put a link in its place, and macOS 15 refuses to rename a folder whose owner has
 no write permission (modes 000 and 0500: `PermissionError`, on ARM64 and Intel; macOS 26 and Linux allow it; measured
 on 2026-12-10). The link was never put there, and `remove_tree`, which never raises, hid the error. The test now
-removes the empty folder instead of renaming it, and fails if the swap did not happen. The package is unchanged:
-`remove_tree` gives a folder the owner's rwx before it renames it.
+removes the empty folder instead of renaming it, and fails if the swap did not happen. `remove_tree` is
+unchanged: it gives a folder the owner's rwx before it renames it.
+Unused imports and one unused variable removed (5 modules, 3 test files); `test_fluxonium.py` and `test_mathieu.py` had
+a class after `unittest.main()`, which `python tests/test_mathieu.py` did not run (the CI, with `-m unittest`, did). The
+CI runs `ruff check` (0.15.12) with the rules of `pyproject.toml`.
 
 ## 0.4.0 — 2026-12-08
 

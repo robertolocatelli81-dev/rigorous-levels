@@ -161,10 +161,6 @@ class TestClosedInputs(unittest.TestCase):
             F.guaranteed_fluxonium_levels(F.Fluxonium(E_C=0.5, E_J=4.0, E_L=0.02), 6, 1e-12, deadline=1e-6)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 @unittest.skipUnless(FLINT, "python-flint absent")
 class TestNemesis030ExtremeInputs(unittest.TestCase):
     """NEMESIS 0.3.0: E_C = 1e17 or 2**63 grew the outer block N2 = 2.5·√(φ²N) without a cap (MemoryError under a
@@ -181,3 +177,7 @@ class TestNemesis030ExtremeInputs(unittest.TestCase):
             self.assertLess(time.time() - t0, 20, args)
         iv = F.guaranteed_fluxonium_levels(F.Fluxonium(0.5, 3.0, 0.5, 0.25), 2, 1e-6)          # positive control
         self.assertEqual(iv.state, "GUARANTEED")
+
+
+if __name__ == "__main__":
+    unittest.main()

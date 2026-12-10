@@ -55,6 +55,7 @@ jobs:
         run: |
           python check_tree.py
           python check_tree.py --positive-control
+          python -m pip install -q ruff==0.15.12 && ruff check .
       - name: Tests against the installed package, stack ${{ matrix.stack }}; the sandbox tests must run for bwrap, podman and docker (not be skipped)
         run: |
           case "${{ matrix.stack }}" in default) ;; unlimited) ulimit -s unlimited ;; *) ulimit -s ${{ matrix.stack }} ;; esac

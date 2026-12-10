@@ -155,10 +155,6 @@ class TestClosedInputs(unittest.TestCase):
         self.assertEqual(M.sector("b", 5), (1, 0, 2))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 @unittest.skipUnless(FLINT, "python-flint absent")
 class TestNemesis030ExtremeInputs(unittest.TestCase):
     """NEMESIS 0.3.0: q ≥ 1e155 (q² beyond float64) and width = 1e308 crashed with OverflowError; E_C = 1e308 crashed
@@ -182,3 +178,7 @@ class TestNemesis030ExtremeInputs(unittest.TestCase):
             with self.assertRaises(M.OutOfDomain):
                 assert_inside(lev, iv, unit=u)
         assert_inside(lev, iv, unit="GHz")    # positive control: passes
+
+
+if __name__ == "__main__":
+    unittest.main()

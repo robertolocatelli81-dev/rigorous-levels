@@ -32,3 +32,12 @@ line-length = 120
 [tool.ruff.lint]
 select = ["F", "E", "W"]
 ignore = ["E501", "E741"]   # long lines are allowed up to the formatter's taste; l/I/O names are usual in math code
+
+[tool.ruff.lint.per-file-ignores]
+# the deprecated Italian aliases import names to export them again
+"src/rigorous_levels/intervallo_garantito.py" = ["F401"]
+"src/rigorous_levels/molecola_iperfine_garantita.py" = ["F401"]
+"src/rigorous_levels/multiporta.py" = ["F401"]
+"src/rigorous_levels/rotore_sferico_garantito.py" = ["F401"]
+"src/rigorous_levels/rotore_spettro.py" = ["F401"]
+"src/rigorous_levels/scqubits_adattatore.py" = ["F401"]

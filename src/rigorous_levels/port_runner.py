@@ -479,7 +479,6 @@ def _skeleton(r) -> dict:
 
 
 def main(folder: str) -> int:
-    t0 = time.perf_counter()
     for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
         os.environ.setdefault(v, "1")               # before numpy: BLAS threads under RLIMIT_AS fail (SIGINT)
     batch = os.path.isfile(os.path.join(folder, "requests.json"))

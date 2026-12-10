@@ -10,7 +10,6 @@ from fractions import Fraction
 
 FLINT = importlib.util.find_spec("flint") is not None
 if FLINT:
-    import numpy as np  # noqa: E402
     from rigorous_levels import fluxonium as FX  # noqa: E402
     from rigorous_levels import mathieu as MA  # noqa: E402
     from rigorous_levels import matrix_elements as ME  # noqa: E402

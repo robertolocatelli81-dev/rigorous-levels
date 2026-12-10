@@ -11,7 +11,6 @@ import inspect
 import math
 import random
 import unittest
-from fractions import Fraction
 
 import numpy as np
 

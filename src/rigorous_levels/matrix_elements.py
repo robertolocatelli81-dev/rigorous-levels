@@ -36,7 +36,7 @@ from typing import Dict, Optional, Tuple
 import numpy as np
 
 from rigorous_levels._deterministic import band_eigenvector, band_lowest
-from rigorous_levels.guaranteed_intervals import (GUARANTEED, _ESTIMATE_DEADLINE, Intervals, OutOfDomain, _estimate_check,
+from rigorous_levels.guaranteed_intervals import (_ESTIMATE_DEADLINE, Intervals, OutOfDomain, _estimate_check,
                                                  guaranteed_levels)
 from rigorous_levels.rotor_spectrum import InputRejected, Rotor
 
