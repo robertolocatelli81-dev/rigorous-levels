@@ -830,6 +830,10 @@ class TestCI20261112Watchdog(unittest.TestCase):
             rc, to, why = isolation.run_watched([sys.executable, "-c", "import time; time.sleep(30)"], 1, err, {},
                                                 200 << 20, [d])
             self.assertEqual((rc, to, why), (None, True, ""))             # a timeout under a cap is a timeout
+            rc, to, why = isolation.run_watched([sys.executable, "-c", "import os, sys; sys.stderr.write(os.getcwd())"],
+                                                30, err, {}, 0, [d], cwd=d)
+            with open(err, encoding="utf-8") as f:
+                self.assertEqual((rc, f.read()), (0, os.path.realpath(d)))
             rc, to, why = isolation.run_watched(["sh", "-c", "env >&2; exit 5"], 30, err,
                                                 {"PATH": "/usr/bin:/bin", "A": "b=c"}, 200 << 20, [d])
             self.assertEqual((rc, to, why), (5, False, ""))               # found through the PATH given

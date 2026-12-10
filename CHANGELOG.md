@@ -44,6 +44,13 @@ the bound, measured on 2026-12-09); with `flint.ctx.prec` set to 64, 128 or 200 
 in 10 of 20 labels each, by less than one unit in the last place. The proof of the label (overlap above 1/√2) is
 made in Arb and was not affected. The value is now a double not above the bound.
 
+### Fixed: on macOS a port could fail because of the folder the caller was in (sandbox-exec)
+
+The sandboxed process started in the caller's working folder. When that folder is in a home, which the sandbox hides,
+a library that asks for the current folder got `PermissionError` and the port answered ERROR: `scqubits_transmon` with
+scqubits 5.0, on all 8 macOS jobs of CI run 48453266764 (2026-12-10), the first with scqubits on macOS. The process now
+starts in its own scratch folder, as it starts in /tmp under bwrap.
+
 ### A record of a guaranteed computation, recomputable, for a signed ledger (pq-scitt)
 
 New module `record` (standard library and this package only): `make_record(name, input)` runs one of the nine guaranteed

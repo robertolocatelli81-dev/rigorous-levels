@@ -241,10 +241,10 @@ os._exit(os.waitstatus_to_exitcode(st) & 0xFF)
 
 
 def run_watched(cmd: List[str], timeout: float, stderr_path: str, env: Dict[str, str], mem_bytes: int,
-                disk_paths: List[str]) -> Tuple[Optional[int], bool, str]:
-    """POSIX: runs `cmd` in a new session and samples it every WATCH_INTERVAL s: resident memory of its process group
-    over `mem_bytes` (0 = not watched), or the writable places over the disk caps, kill the whole group; after the exit
-    the peak resident size (wait4) and the disk are checked again, so a short peak or a file left behind is still
+                disk_paths: List[str], cwd: Optional[str] = None) -> Tuple[Optional[int], bool, str]:
+    """POSIX: runs `cmd` in a new session (working folder `cwd`, None = the caller's) and samples it every
+    WATCH_INTERVAL s: resident memory of its process group over `mem_bytes` (0 = not watched), or the writable places
+    over the disk caps, kill the whole group; after the exit the peak resident size (wait4) and the disk are checked again, so a short peak or a file left behind is still
     caught. Returns (return code or None, timed_out, reason of the cap exceeded or "").
     The peak comes from a small launcher (_LAUNCHER) that spawns `cmd` and reports its wait4 peak: the peak of a
     process forked from this one starts at this process's resident size (measured 2026-12-04, Linux: a 300 MiB host
@@ -259,7 +259,7 @@ def run_watched(cmd: List[str], timeout: float, stderr_path: str, env: Dict[str,
             p = subprocess.Popen([sys.executable, "-I", "-S", "-c", _LAUNCHER, str(wfd), str(len(env)),
                                   *(f"{k}={v}" for k, v in env.items()), *cmd], stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=ferr, env=env, start_new_session=True,
-                                 pass_fds=(wfd,))
+                                 pass_fds=(wfd,), cwd=cwd)
     except BaseException:
         os.close(rfd)
         raise
@@ -655,7 +655,7 @@ def _run_sandbox_exec(work: str, out_path: str, seconds: int, mem_mib: int, site
         env = dict(SANDBOX_ENV, TMPDIR=scratch, RIGOROUS_LEVELS_OUTPUT_DIR=os.path.dirname(out_path), RIGOROUS_LEVELS_HOST_LIMITS="memory")
         cmd = [exe, "-f", pf, python, "-I", "-S", "-B", os.path.join(work, RUNNER_NAME), work]
         rc, timed_out, limit = run_watched(cmd, seconds + 5, stderr_path, env, int(mem_mib) << 20,
-                                           [scratch, out_path])
+                                           [scratch, out_path], cwd=scratch)   # the caller's may be in a denied home
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     return (rc, timed_out, "sandbox-exec deny-default profile: no network, read-only except output, homes hidden; "
