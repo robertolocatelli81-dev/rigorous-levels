@@ -244,8 +244,9 @@ def run_watched(cmd: List[str], timeout: float, stderr_path: str, env: Dict[str,
                 disk_paths: List[str], cwd: Optional[str] = None) -> Tuple[Optional[int], bool, str]:
     """POSIX: runs `cmd` in a new session (working folder `cwd`, None = the caller's) and samples it every
     WATCH_INTERVAL s: resident memory of its process group over `mem_bytes` (0 = not watched), or the writable places
-    over the disk caps, kill the whole group; after the exit the peak resident size (wait4) and the disk are checked again, so a short peak or a file left behind is still
-    caught. Returns (return code or None, timed_out, reason of the cap exceeded or "").
+    over the disk caps, kill the whole group; after the exit the peak resident size (wait4) and the disk are checked
+    again, so a short peak or a file left behind is still caught. Returns (return code or None, timed_out,
+    reason of the cap exceeded or "").
     The peak comes from a small launcher (_LAUNCHER) that spawns `cmd` and reports its wait4 peak: the peak of a
     process forked from this one starts at this process's resident size (measured 2026-12-04, Linux: a 300 MiB host
     made `python -c pass` read over 330 MiB), so a big host refused small runs. The launcher's own ~10 MiB stays as a
@@ -647,8 +648,8 @@ def _run_sandbox_exec(work: str, out_path: str, seconds: int, mem_mib: int, site
     python = os.path.realpath(python or sys.executable)
     scratch = tempfile.mkdtemp(prefix="rigorous_levels_sb_")
     try:
-        prof = seatbelt_profile(python, [sys.base_prefix, os.path.dirname(os.path.dirname(python)), work, *site_packages],
-                                out_path, scratch)
+        prof = seatbelt_profile(python, [sys.base_prefix, os.path.dirname(os.path.dirname(python)), work, scratch,
+                                         *site_packages], out_path, scratch)
         pf = os.path.join(scratch, "profile.sb")
         with open(pf, "w", encoding="utf-8") as f:
             f.write(prof)
@@ -1613,6 +1614,7 @@ def run(engine: str, work: str, out_path: str, seconds: int, mem_mib: int, site_
     The work folder must be the same after the run (docs/PORT_CONTRACT.md §6.7): any entry the host did not put there,
     or any change to one it did, makes `limit` the reason naming them (the caller makes the outputs ERROR), before the
     reason of a cap. `stderr.txt` is created here, empty, before the folder is recorded."""
+    work, out_path = os.path.abspath(work), os.path.abspath(out_path)   # an engine may start in another folder
     with open(os.path.join(work, "stderr.txt"), "wb"):
         pass
     before = work_snapshot(work)

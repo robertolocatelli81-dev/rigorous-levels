@@ -47,9 +47,12 @@ made in Arb and was not affected. The value is now a double not above the bound.
 ### Fixed: on macOS a port could fail because of the folder the caller was in (sandbox-exec)
 
 The sandboxed process started in the caller's working folder. When that folder is in a home, which the sandbox hides,
-a library that asks for the current folder got `PermissionError` and the port answered ERROR: `scqubits_transmon` with
-scqubits 5.0, on all 8 macOS jobs of CI run 48453266764 (2026-12-10), the first with scqubits on macOS. The process now
-starts in its own scratch folder, as it starts in /tmp under bwrap.
+an import that needs the current folder got `PermissionError` and the port answered ERROR: `scqubits_transmon` with
+scqubits 5.0, on all 8 macOS jobs of CI run 48453266764 (2026-12-10), the first with scqubits on macOS (qutip, which
+scqubits imports, puts a relative folder on the import path when it cannot write in the home; reproduced on Linux on
+2026-12-10 with `os.getcwd` made to fail). The process now starts in its own scratch folder, as it starts in /tmp under
+bwrap, and its profile lets it read that folder when TMPDIR is in a home too (the rule is checked by a test; a run
+with TMPDIR in a home was not made on macOS); `isolation.run` makes `work` and `out_path` absolute first.
 
 ### A record of a guaranteed computation, recomputable, for a signed ledger (pq-scitt)
 

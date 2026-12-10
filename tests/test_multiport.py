@@ -5,6 +5,7 @@ Controlli positivi S1-S7 della specifica: ognuno deve POTER fallire (il runner f
 import importlib.util
 import json
 import os
+import pathlib
 import re
 import shutil
 import socket
@@ -834,6 +835,24 @@ class TestCI20261112Watchdog(unittest.TestCase):
                                                 30, err, {}, 0, [d], cwd=d)
             with open(err, encoding="utf-8") as f:
                 self.assertEqual((rc, f.read()), (0, os.path.realpath(d)))
+            os.mkdir(os.path.join(d, "w"))                               # relative paths reach the engine absolute
+            seen, here = [], os.getcwd()
+            os.chdir(d)
+            try:
+                want = os.path.join(os.getcwd(), "w")
+                with mock.patch.object(isolation, "_run_engine", side_effect=lambda *a: seen.append(a) or (0, False, "")):
+                    isolation.run("bwrap", "w", os.path.join("w", "o.json"), 5, 64, [])
+            finally:
+                os.chdir(here)
+            self.assertEqual(seen[0][1:3], (want, os.path.join(want, "o.json")))
+            seen = []                                                    # sandbox-exec starts in its scratch folder
+            with mock.patch.object(isolation, "probe", lambda *a, **k: {"exe": "/usr/bin/sandbox-exec"}), \
+                    mock.patch.object(isolation, "run_watched", side_effect=lambda *a, **k: seen.append(
+                        (a, k, pathlib.Path(a[0][2]).read_text(encoding="utf-8"))) or (0, False, "")):
+                isolation._run_sandbox_exec(want, os.path.join(want, "o.json"), 5, 64, [], None, err)
+            self.assertEqual(seen[0][1]["cwd"], seen[0][0][3]["TMPDIR"])
+            self.assertTrue(os.path.isabs(seen[0][1]["cwd"]), seen)      # and can read it, with TMPDIR in a home too
+            self.assertIn(f'(allow file-read* (subpath {isolation._sb_literal(os.path.realpath(seen[0][1]["cwd"]))}))', seen[0][2])
             rc, to, why = isolation.run_watched(["sh", "-c", "env >&2; exit 5"], 30, err,
                                                 {"PATH": "/usr/bin:/bin", "A": "b=c"}, 200 << 20, [d])
             self.assertEqual((rc, to, why), (5, False, ""))               # found through the PATH given
