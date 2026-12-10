@@ -3,7 +3,7 @@ message: "If you use rigorous-levels, cite it as below. Nothing here is a third-
 title: "rigorous-levels: guaranteed eigenvalue intervals for the charge-basis rotor, the spherical rotor, the 1Σ molecule, the Mathieu characteristic values, the fluxonium and a transmon coupled to a resonator, with a sandboxed multiport for external solvers"
 type: software
 version: 0.5.0
-date-released: "2026-12-09"
+date-released: "2026-12-10"
 doi: 10.5281/zenodo.24172688
 identifiers:
   - type: doi
@@ -15,6 +15,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24437973
     description: "Version 0.3.1"
+  - type: doi
+    value: 10.5281/zenodo.24965422
+    description: "Version 0.4.0"
 license: Apache-2.0
 authors:
   - family-names: Locatelli

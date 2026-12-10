@@ -3,9 +3,9 @@
 All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2026-11-12 (GitHub release with attested wheel and sdist; on PyPI since 2026-11-14, the same files) and
 0.3.1 on 2026-11-22 (GitHub release with wheel and sdist; on PyPI since the same day, the same files). 0.1.0 and 0.2.0
 were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, the same files). 0.5.0 is dated
-2026-12-09, the day its version number was set; it is released when the tag `v0.5.0` has its GitHub release.
+2026-12-10, the day of its last changes; it is released when the tag `v0.5.0` has its GitHub release.
 
-## 0.5.0 — 2026-12-09
+## 0.5.0 — 2026-12-10
 
 ### Fixed: the decimal strings of five modules could lie inside their interval (0.3.0, 0.3.1, 0.4.0)
 
@@ -96,8 +96,12 @@ Unused imports and one unused variable removed (5 modules, 3 test files); `test_
 a class after `unittest.main()`, which `python tests/test_mathieu.py` did not run (the CI, with `-m unittest`, did). The
 CI runs `ruff check` (0.15.12) with the rules of `pyproject.toml`.
 The CI tests scqubits 5.0 (released on 2026-12-07) on Python 3.11 and later, on macOS too (4.3.1 required scipy ≤ 1.13.1
-there and its tests were skipped), and 4.3.1 on Python 3.10. The counts of the README on scqubits, measured again with
+there and its tests were skipped), and 4.3.1 on Python 3.10; a Linux x86-64, macOS or Windows job fails if the
+scqubits tests were skipped. The counts of the README on scqubits, measured again with
 5.0, are the same. `docs/PROOF.md`: prior art searched again on 2026-12-10.
+The sdist now holds `examples/` and `CITATION.cff`: `tests/test_examples.py` runs the scripts of `examples/`, which the
+sdist of 0.4.0 did not have (file list of the sdist on PyPI read on 2026-12-10), so that test failed from the unpacked
+archive.
 
 ## 0.4.0 — 2026-12-08
 

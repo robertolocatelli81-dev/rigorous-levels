@@ -67,6 +67,8 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           # pq-scitt is installed from requirements/ci.txt: the signed round trip must run here, not be skipped
           grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
+          # scqubits is installed from requirements/ci.txt: its tests must run here, not be skipped
+          grep -qE "^test_ingressi_chiusi \\(test_scqubits_adapter\\.TestConScqubits(\\.test_ingressi_chiusi)?\\) \\.\\.\\. ok" ../unittest.log || { echo "scqubits: its tests did not run"; exit 1; }
           for e in bwrap podman docker; do grep -qE "^test_s1_rete_bloccata \\(test_multiport\\.TestSandbox_$e(\\.test_s1_rete_bloccata)?\\) \\.\\.\\. ok" ../unittest.log || { echo "engine $e: the S1 test did not run"; exit 1; }; done
           # fchmodat2 (Linux 6.6+): the test of the removal without /proc must run here, not be skipped
           grep -A1 -E '^test_removal_without_proc \(' ../unittest.log | grep -E ' \.\.\. ok$' >/dev/null || { echo "fchmodat2: the test of the removal without /proc did not run"; exit 1; }
@@ -187,6 +189,8 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           # pq-scitt is installed from requirements/ci.txt: the signed round trip must run here, not be skipped
           grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
+          # scqubits is installed from requirements/ci.txt: its tests must run here, not be skipped
+          grep -qE "^test_ingressi_chiusi \\(test_scqubits_adapter\\.TestConScqubits(\\.test_ingressi_chiusi)?\\) \\.\\.\\. ok" ../unittest.log || { echo "scqubits: its tests did not run"; exit 1; }
           grep -qE "^test_s1_rete_bloccata \\(test_multiport\\.TestSandbox_sandbox_exec(\\.test_s1_rete_bloccata)?\\) \\.\\.\\. ok" ../unittest.log || { echo "sandbox-exec: the S1 test did not run"; exit 1; }
           cd .. && python -m rigorous_levels.reproduce && echo "determinism hash: $(python -m rigorous_levels.reproduce --hash) (${{ matrix.os }}, python ${{ matrix.python }})"
 
@@ -248,6 +252,8 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           # pq-scitt is installed from requirements/ci.txt: the signed round trip must run here, not be skipped
           grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
+          # scqubits is installed from requirements/ci.txt: its tests must run here, not be skipped
+          grep -qE "^test_ingressi_chiusi \\(test_scqubits_adapter\\.TestConScqubits(\\.test_ingressi_chiusi)?\\) \\.\\.\\. ok" ../unittest.log || { echo "scqubits: its tests did not run"; exit 1; }
           grep -qE "^test_s1_rete_bloccata \\(test_multiport\\.TestSandbox_appcontainer(\\.test_s1_rete_bloccata)?\\) \\.\\.\\. ok" ../unittest.log || { echo "appcontainer: the S1 test did not run"; exit 1; }
           cd .. && python -m rigorous_levels.reproduce && echo "determinism hash: $(python -m rigorous_levels.reproduce --hash) (windows, python ${{ matrix.python }})"
 
