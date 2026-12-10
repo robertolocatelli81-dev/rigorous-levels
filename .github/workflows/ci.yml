@@ -170,18 +170,15 @@ jobs:
           print(line)
           PY
           done
+      - name: Rust and OpenSSL, to build cryptography (Intel only; no wheel there since 49.0.0)
+        if: runner.arch == 'X64'
+        run: |
+          brew install rust openssl@3
+          cargo --version
+          echo "OPENSSL_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
       - name: Install and test (the sandbox-exec S1 test must run)
         run: |
-          if [ "$(python -c 'import platform; print(platform.machine())')" = "x86_64" ]; then
-            # pq-scitt 0.2.1 declares cryptography>=50.0.1, which has no macOS x86-64 wheel: pip refuses the pair
-            # (ResolutionImpossible). Here pq-scitt is installed after the rest, without its dependencies
-            grep -vE "^pq-scitt" requirements/ci.txt > "$RUNNER_TEMP/base.txt"
-            grep -E "^pq-scitt" requirements/ci.txt > "$RUNNER_TEMP/pq.txt"
-            python -m pip install -r "$RUNNER_TEMP/base.txt"
-            python -m pip install --no-deps -r "$RUNNER_TEMP/pq.txt"
-          else
-            python -m pip install -r requirements/ci.txt
-          fi
+          python -m pip install -r requirements/ci.txt
           python -c 'import cryptography, platform; print("cryptography", cryptography.__version__, platform.machine())'
           python -m pip install --no-deps .
           cd tests

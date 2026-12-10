@@ -5,6 +5,12 @@ All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2
 were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, the same files). 0.5.0 is dated
 2026-12-10, the day of its last changes; it is released when the tag `v0.5.0` has its GitHub release.
 
+## Unreleased
+
+- CI and test requirements only; the package is unchanged. On macOS x86-64 the tests used cryptography 48.0.1, which has
+  CVE-2026-69247, CVE-2026-69248 and CVE-2026-69249 (fixed in 49.0.0 and 50.0.0). They now use 50.0.1 there too, built by
+  pip from the sdist: cryptography has no macOS x86-64 wheel since 49.0.0.
+
 ## 0.5.0 — 2026-12-10
 
 ### Fixed: the decimal strings of five modules could lie inside their interval (0.3.0, 0.3.1, 0.4.0)

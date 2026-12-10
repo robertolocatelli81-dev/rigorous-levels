@@ -18,8 +18,7 @@ sympy==1.14.0
 # pq-scitt for tests/test_record.py (a ledger of records verified and signed with ML-DSA-65): the release wheel of
 # v0.2.1, sha256 = its SHA256SUMS (build provenance attestation checked on 2026-12-09); pip verifies the #sha256.
 # pq-scitt 0.2.1 declares cryptography>=50.0.1 (its metadata); the cryptography wheels have ML-DSA since 48.0.0.
-# Since 49.0.0 cryptography has no macOS x86-64 wheel (48.0.1 is the last one on PyPI, 2026-12-09): 48.0.1 there, and
-# on that platform the CI installs pq-scitt with --no-deps (ci.yml, job macos), or pip refuses the pair.
-cryptography==50.0.1; sys_platform != "darwin" or platform_machine != "x86_64"
-cryptography==48.0.1; sys_platform == "darwin" and platform_machine == "x86_64"
+# Since 49.0.0 cryptography has no macOS x86-64 wheel: there pip builds it from the sdist (Rust and OpenSSL, ci.yml, job
+# macos). Until 2026-12-10 this file had 48.0.1 there, which has CVE-2026-69247, CVE-2026-69248 and CVE-2026-69249.
+cryptography==50.0.1
 pq-scitt @ https://github.com/robertolocatelli81-dev/pq-scitt/releases/download/v0.2.1/pq_scitt-0.2.1-py3-none-any.whl#sha256=90058602b15b62dded482dee1eea72cfccbf96c02ebc4e060b1efb968c99d6ae
