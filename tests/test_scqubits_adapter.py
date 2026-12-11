@@ -245,5 +245,66 @@ class TestConScqubits(unittest.TestCase):
             isolation._PROBES.update(probes)
 
 
+@unittest.skipUnless(SCQ and FLINT, "scqubits o python-flint assenti")
+class TestHilbertSpace(unittest.TestCase):
+    """guaranteed_from_scqubits on a scqubits.HilbertSpace: transmon + oscillator, coupling g n (a + a†)."""
+
+    @staticmethod
+    def system(levels=6, photons=12, g=0.1, form="add_hc", swap=False, second=None, **transmon_args):
+        import scqubits as sq
+        t = sq.Transmon(**{"EJ": 15.0, "EC": 0.3, "ng": 0.25, "ncut": 30, "truncated_dim": levels, **transmon_args})
+        o = second if second is not None else sq.Oscillator(E_osc=6.0, truncated_dim=photons)
+        hs = sq.HilbertSpace([o, t] if swap else [t, o])
+        if form == "add_hc":
+            hs.add_interaction(g=g, op1=t.n_operator, op2=o.creation_operator, add_hc=True)
+        elif form == "matrices":
+            hs.add_interaction(g=g, op1=(t.n_operator(), t), op2=(o.creation_operator() + o.annihilation_operator(), o))
+        elif form == "twice":                              # scqubits adds the Hermitian conjugate of a Hermitian term
+            hs.add_interaction(g=g / 2, op1=(o.creation_operator() + o.annihilation_operator(), o), op2=t.n_operator, add_hc=True)
+        elif form == "expression":
+            hs.add_interaction(expr="n*a", op1=("n", t.n_operator), op2=("a", o.annihilation_operator), add_hc=True)
+        elif form == "photon number":
+            hs.add_interaction(g=g, op1=t.n_operator, op2=(o.creation_operator() @ o.annihilation_operator(), o))
+        elif form == "two terms":
+            for _ in range(2):
+                hs.add_interaction(g=g / 2, op1=t.n_operator, op2=o.creation_operator, add_hc=True)
+        return hs
+
+    def test_truncation_is_seen(self):
+        """six transmon levels (the default of scqubits): up to 6.2e-7 GHz above the true joint levels, without a word
+        from scqubits. With 15 levels kept every one is inside"""
+        bad = A.guaranteed_from_scqubits(self.system(), 6, 1e-9)
+        self.assertEqual((bad.kind, bad.cutoff, bad.verdict.overall), ("HilbertSpace", (30, 6, 12), "OUTSIDE"))
+        shift = max(e - float(hi) for e, hi in zip(bad.levels, bad.intervals.high))
+        self.assertTrue(6e-7 < shift < 6.3e-7, shift)
+        good = A.guaranteed_from_scqubits(self.system(levels=15), 6, 1e-9)
+        self.assertEqual((good.verdict.overall, good.intervals.state), ("INSIDE", "GUARANTEED"))
+        self.assertEqual(A.guaranteed_from_scqubits(self.system(), 6, 1e-9, tolerance=1e-6).verdict.overall, "INSIDE_TOLERANCE")
+        few = A.guaranteed_from_scqubits(self.system(levels=15, photons=3), 6, 1e-9)         # too few photons
+        self.assertEqual(few.verdict.overall, "OUTSIDE")
+
+    def test_the_same_coupling_however_written(self):
+        want = A.guaranteed_from_scqubits(self.system(levels=15), 4, 1e-9).intervals.strings
+        for kw in ({"form": "matrices"}, {"form": "twice"}, {"swap": True}, {"swap": True, "form": "twice"}):
+            with self.subTest(**kw):
+                c = A.guaranteed_from_scqubits(self.system(levels=15, **kw), 4, 1e-9)
+                self.assertEqual((c.verdict.overall, c.intervals.strings), ("INSIDE", want))
+        free = A.guaranteed_from_scqubits(self.system(levels=15, form=None), 4, 1e-9)        # no coupling: G = 0
+        self.assertEqual(free.verdict.overall, "INSIDE")
+        self.assertNotEqual(free.intervals.strings, want)
+
+    def test_any_other_system_is_refused(self):
+        import scqubits as sq
+        for kw in ({"form": "expression"}, {"form": "photon number"}, {"form": "two terms"}, {"g": 0.1j, "form": "matrices"},
+                   {"second": sq.KerrOscillator(E_osc=6.0, K=0.01, truncated_dim=6)}):
+            with self.subTest(**kw), self.assertRaises(A.InputRejected):
+                A.guaranteed_from_scqubits(self.system(**kw), 3)
+        t = sq.Transmon(EJ=15.0, EC=0.3, ng=0.0, ncut=30)
+        with self.assertRaises(A.InputRejected):
+            A.guaranteed_from_scqubits(sq.HilbertSpace([t]), 3)
+        with self.assertRaises(A.InputRejected):
+            A.guaranteed_from_scqubits(self.system(levels=2, photons=2), 5)                  # 4 states, 5 asked
+
+
 if __name__ == "__main__":
     unittest.main()

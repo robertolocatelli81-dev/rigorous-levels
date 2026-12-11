@@ -224,19 +224,55 @@ def scqubits_spectrum(r: Rotor, k: int = 6, ncut: int = 30, *, check: str = "dou
 class ScqubitsCheck:
     """Guaranteed intervals for the H of a scqubits object, and the verdict on its own levels at its own cutoff."""
 
-    kind: str                       # "Transmon" | "Fluxonium"
-    intervals: object               # rigorous_levels.guaranteed_intervals.Intervals
+    kind: str                       # "Transmon" | "Fluxonium" | "HilbertSpace"
+    intervals: object               # rigorous_levels.guaranteed_intervals.Intervals | coupled_resonator.CoupledIntervals
     levels: Tuple[float, ...]       # the object's eigenvals at its cutoff (ncut / cutoff), GHz
     verdict: object                 # rigorous_levels.multiport.Verdict: INSIDE / INSIDE_TOLERANCE / OUTSIDE per level
     tolerance: float                # float tolerance used (GHz): the adapter's floor rule on the object's cutoff
-    cutoff: int
+    cutoff: object                  # ncut | cutoff | HilbertSpace: (ncut, levels kept of the transmon, of the oscillator)
+
+
+def _coupled(hs) -> Tuple[Rotor, float, float, Tuple[int, int, int], float]:
+    """(rotor, Omega, G, cutoff, float floor) of a scqubits.HilbertSpace that is a Transmon, an Oscillator and one term
+    G n (a + a†); any other is refused. G is read from the term; that the term IS G n (a + a†), however it was
+    written (factors in either order, or G n a with add_hc), is checked on the matrix scqubits builds."""
+    subs = list(hs.subsystem_list)
+    names = [type(s).__name__ for s in subs]
+    if sorted(names) != ["Oscillator", "Transmon"]:
+        raise InputRejected(f"HilbertSpace: expected one Transmon and one Oscillator, got {names}")
+    t, o = subs[names.index("Transmon")], subs[names.index("Oscillator")]
+    terms = list(hs.interaction_list)
+    if len(terms) > 1 or any(type(x).__name__ != "InteractionTerm" for x in terms):
+        raise InputRejected("HilbertSpace: expected one interaction given as g, op1, op2 (no expression, no Qobj)")
+    try:
+        ec, ej, ng, om = (float(x) for x in (t.EC, t.EJ, t.ng, o.E_osc))
+        g = float(terms[0].g_strength) if terms else 0.0
+    except TypeError:
+        raise InputRejected("HilbertSpace: EC, EJ, ng, E_osc and g must be real numbers") from None
+    ncut, dt, do = int(t.ncut), int(t.truncated_dim), int(o.truncated_dim)
+    esys = {i: s.eigensys(evals_count=s.truncated_dim) for i, s in enumerate(subs)}
+    vt, vo = (np.asarray(esys[names.index(x)][1]) for x in ("Transmon", "Oscillator"))
+    low = np.diag(np.sqrt(np.arange(1.0, do)), 1)
+    n = vt.conj().T @ (np.arange(-ncut, ncut + 1.0)[:, None] * vt)
+    x = vo.conj().T @ (low + low.T) @ vo
+    want = g * (np.kron(n, x) if names[0] == "Transmon" else np.kron(x, n))
+    got = hs.interaction_hamiltonian(bare_esys=esys).full() if terms else want
+    small = 1e-12 * max(1.0, abs(g)) * (ncut + 1) * math.sqrt(do)
+    if got.shape != want.shape or not np.abs(got - want).max() <= small:
+        if got.shape != want.shape or not np.abs(got - 2 * want).max() <= small:
+            raise InputRejected("HilbertSpace: the interaction is not g n (a + a†)")
+        g *= 2                                        # g n (a + a†) with add_hc=True: scqubits adds the term twice
+    floor = FLOOR_FACTOR * EPS * (norm_H(ec, ej, ng, ncut) + om * do + 2 * abs(g) * ncut * math.sqrt(do))
+    return Rotor.transmon(ec, ej, n_g=ng), om, g, (ncut, dt, do), floor
 
 
 def guaranteed_from_scqubits(qubit, k: int = 6, width: float = 1e-10, *, tolerance: Optional[float] = None,
                              deadline: Optional[float] = None) -> ScqubitsCheck:
     """One line from an object the user already has: `scqubits.Transmon(EJ, EC, ng, ncut)` or
     `scqubits.Fluxonium(EJ, EC, EL, flux, cutoff)` → guaranteed intervals of ITS H (same convention: GHz, h = 1) and
-    the verdict of its own `eigenvals()` against them, with the float tolerance 32·eps·‖H‖ declared. Anything else
+    the verdict of its own `eigenvals()` against them, with the float tolerance 32·eps·‖H‖ declared. Also a
+    `scqubits.HilbertSpace` of a Transmon and an Oscillator coupled by g n (a + a†): the joint (dressed) levels, where
+    scqubits also drops the transmon levels and the photons beyond each `truncated_dim`. Anything else
     is refused (closed list of classes, read by name and attributes: scqubits is not imported here)."""
     from rigorous_levels import multiport as MP
     from rigorous_levels.guaranteed_intervals import guaranteed_levels
@@ -253,8 +289,14 @@ def guaranteed_from_scqubits(qubit, k: int = 6, width: float = 1e-10, *, toleran
         iv = guaranteed_fluxonium_levels(Fluxonium(E_C=ec, E_J=ej, E_L=el, flux=flux), k, width, deadline=deadline)
         cut = int(cut)
         tol = FLOOR_FACTOR * EPS * (math.sqrt(8 * el * ec) * (cut + 0.5) + ej)        # Gershgorin: ω(N+½) + E_J
+    elif name == "HilbertSpace":
+        from rigorous_levels.coupled_resonator import guaranteed_coupled_levels
+        r, om, g, cut, tol = _coupled(qubit)
+        if k > cut[1] * cut[2]:
+            raise InputRejected(f"k={k}: the HilbertSpace has {cut[1] * cut[2]} states")
+        iv = guaranteed_coupled_levels(r, om, g, k, width, deadline=deadline)
     else:
-        raise InputRejected(f"expected a scqubits Transmon or Fluxonium, got {name}")
+        raise InputRejected(f"expected a scqubits Transmon, Fluxonium or HilbertSpace, got {name}")
     if tolerance is not None:
         tol = _finite_real(tolerance, "tolerance")
         if tol < 0:

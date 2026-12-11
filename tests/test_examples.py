@@ -52,6 +52,7 @@ class TestExamples(unittest.TestCase):
         self.assertIn("Transmon ncut 30 -> INSIDE", out)
         self.assertIn("Transmon ncut 30 -> OUTSIDE | level 3 off by", out)
         self.assertIn("Fluxonium cutoff 110 -> INSIDE", out)
+        self.assertIn("HilbertSpace (ncut, levels, photons) (30, 6, 12) -> OUTSIDE | joint level 3 off by 6.158", out)
 
     def test_matrix_elements(self):
         rc, out, err = run("matrix_elements.py")

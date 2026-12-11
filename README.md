@@ -70,7 +70,10 @@ guaranteed_levels, ...`; the Italian names of 0.2.0 are deprecated aliases that 
    levels with the truncation of both the charge and the photon basis in the proof, and the level carrying a label
    (photons, j) only with a proof that the label is right, otherwise a `Refusal` with the reason.
    **From the object you already have** (`guaranteed_from_scqubits`): a `scqubits.Transmon` or `Fluxonium` gives the
-   guaranteed intervals of its H and the verdict on its own levels at its own cutoff, in one line.
+   guaranteed intervals of its H and the verdict on its own levels at its own cutoff, in one line. Also a
+   `scqubits.HilbertSpace` of a transmon and an oscillator coupled by g n (a + a†): the joint levels, where scqubits
+   gives no word when the levels kept of each part are too few (6 of the transmon, its default: 6·10⁻⁷ GHz on the
+   example of `tests/test_scqubits_adapter.py`).
    **A record of the computation** (`rigorous_levels.record`, 0.5.0): any of the nine guaranteed computations (the
    functions named in this item with their default options: `mathieu_a/mathieu_b` under the one name `mathieu_value`,
    `guaranteed_from_scqubits` excepted) as

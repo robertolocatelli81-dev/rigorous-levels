@@ -446,8 +446,9 @@ def compare(iv: Intervals, intervals_unit: str, u: Output, tolerance: float = 0.
     `tolerance` (same unit as the intervals, ≥ 0, default 0) is the noise DECLARED by the caller for the float solver
     (eigvalsh: ~eps·‖H‖, measured 1e-13 GHz at ncut 30): a level outside by less is INSIDE_TOLERANCE, with the
     distance; beyond it is OUTSIDE. Closed list of verdicts."""
-    if not isinstance(iv, Intervals):
-        raise OutOfDomain("expected Intervals")
+    from rigorous_levels.coupled_resonator import CoupledIntervals
+    if not isinstance(iv, (Intervals, CoupledIntervals)):
+        raise OutOfDomain("expected Intervals or CoupledIntervals")
     if intervals_unit not in UNITS:
         raise OutOfDomain(f"intervals_unit: not in {tuple(UNITS)}")
     if not isinstance(u, Output):
