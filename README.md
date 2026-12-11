@@ -78,7 +78,9 @@ guaranteed_levels, ...`; the Italian names of 0.2.0 are deprecated aliases that 
    `REPRODUCED`, `CONTRADICTED` (an enclosure disjoint from the recomputed one) or `NOT_REPRODUCED` with the reasons.
    The records go into a hash-chained ledger that [pq-scitt](https://github.com/robertolocatelli81-dev/pq-scitt)
    verifies and exports as SCITT Transparent Statements signed with ML-DSA-65: the signature says who logged a
-   record, the recomputation says that its intervals hold.
+   record, the recomputation says that its intervals hold. With pq-scitt 0.3.0 the export can also carry an RFC 3161
+   time-stamp token, so that the time before which the records were signed rests on a third party
+   ([how](https://github.com/robertolocatelli81-dev/pq-scitt/blob/v0.3.0/docs/TIMESTAMP.md)).
    **Matrix elements** (`guaranteed_matrix_element`): ⟨v_i|n|v_j⟩, ⟨v_i|cos mφ|v_j⟩, ⟨v_i|sin mφ|v_j⟩ between the
    eigenvectors, with the eigenvector error bounded by the exact residual over the gap of the guaranteed levels.
 2. **A float solver with a declared error** (`rotor_spectrum.spectrum`) and **the scqubits convergence warning**

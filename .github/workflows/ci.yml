@@ -66,7 +66,7 @@ jobs:
           python -B -m unittest -v test_guaranteed_intervals test_rotor_spectrum test_scqubits_adapter test_readme_example test_spherical_rotor test_hyperfine_molecule test_inputs_review test_duffing_vs_transmon test_multiport test_port_centrex_tlf test_mathieu test_fluxonium test_parameter_balls test_matrix_elements test_cos4phi_origin test_examples test_generative_inputs test_deprecated_aliases test_spec_bounds test_determinism test_coupled_resonator test_record test_strings_outward 2>&1 | tee ../unittest.log
           test "${PIPESTATUS[0]}" -eq 0
           # pq-scitt is installed from requirements/ci.txt: the signed round trip must run here, not be skipped
-          grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
+          for t in test_verify_export_tamper test_time_stamp; do grep -qE "^$t \\(test_record\\.TestPqScitt(\\.$t)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: $t did not run"; exit 1; }; done
           # scqubits is installed from requirements/ci.txt: its tests must run here, not be skipped
           grep -qE "^test_ingressi_chiusi \\(test_scqubits_adapter\\.TestConScqubits(\\.test_ingressi_chiusi)?\\) \\.\\.\\. ok" ../unittest.log || { echo "scqubits: its tests did not run"; exit 1; }
           for e in bwrap podman docker; do grep -qE "^test_s1_rete_bloccata \\(test_multiport\\.TestSandbox_$e(\\.test_s1_rete_bloccata)?\\) \\.\\.\\. ok" ../unittest.log || { echo "engine $e: the S1 test did not run"; exit 1; }; done
@@ -119,7 +119,7 @@ jobs:
           python -B -m unittest -v test_guaranteed_intervals test_rotor_spectrum test_spherical_rotor test_hyperfine_molecule test_multiport test_mathieu test_fluxonium test_parameter_balls test_matrix_elements test_cos4phi_origin test_generative_inputs test_spec_bounds test_determinism test_coupled_resonator test_record test_strings_outward 2>&1 | tee ../unittest.log
           test "${PIPESTATUS[0]}" -eq 0
           # pq-scitt is installed from requirements/ci.txt: the signed round trip must run here, not be skipped
-          grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
+          for t in test_verify_export_tamper test_time_stamp; do grep -qE "^$t \\(test_record\\.TestPqScitt(\\.$t)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: $t did not run"; exit 1; }; done
           for e in bwrap docker; do grep -qE "^test_s1_rete_bloccata \\(test_multiport\\.TestSandbox_$e(\\.test_s1_rete_bloccata)?\\) \\.\\.\\. ok" ../unittest.log || { echo "engine $e: the S1 test did not run"; exit 1; }; done
           # fchmodat2 (Linux 6.6+): the test of the removal without /proc must run here, not be skipped
           grep -A1 -E '^test_removal_without_proc \(' ../unittest.log | grep -E ' \.\.\. ok$' >/dev/null || { echo "fchmodat2: the test of the removal without /proc did not run"; exit 1; }
@@ -186,7 +186,7 @@ jobs:
           python -B -m unittest -v test_guaranteed_intervals test_rotor_spectrum test_scqubits_adapter test_spherical_rotor test_hyperfine_molecule test_duffing_vs_transmon test_multiport test_mathieu test_fluxonium test_parameter_balls test_matrix_elements test_cos4phi_origin test_examples test_generative_inputs test_deprecated_aliases test_spec_bounds test_determinism test_coupled_resonator test_record test_strings_outward 2>&1 | tee ../unittest.log
           test "${PIPESTATUS[0]}" -eq 0
           # pq-scitt is installed from requirements/ci.txt: the signed round trip must run here, not be skipped
-          grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
+          for t in test_verify_export_tamper test_time_stamp; do grep -qE "^$t \\(test_record\\.TestPqScitt(\\.$t)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: $t did not run"; exit 1; }; done
           # scqubits is installed from requirements/ci.txt: its tests must run here, not be skipped
           grep -qE "^test_ingressi_chiusi \\(test_scqubits_adapter\\.TestConScqubits(\\.test_ingressi_chiusi)?\\) \\.\\.\\. ok" ../unittest.log || { echo "scqubits: its tests did not run"; exit 1; }
           grep -qE "^test_s1_rete_bloccata \\(test_multiport\\.TestSandbox_sandbox_exec(\\.test_s1_rete_bloccata)?\\) \\.\\.\\. ok" ../unittest.log || { echo "sandbox-exec: the S1 test did not run"; exit 1; }
@@ -249,7 +249,7 @@ jobs:
           python -B -m unittest -v test_guaranteed_intervals test_rotor_spectrum test_scqubits_adapter test_spherical_rotor test_hyperfine_molecule test_duffing_vs_transmon test_multiport test_mathieu test_fluxonium test_parameter_balls test_matrix_elements test_cos4phi_origin test_examples test_generative_inputs test_deprecated_aliases test_spec_bounds test_determinism test_coupled_resonator test_record test_strings_outward 2>&1 | tee ../unittest.log
           test "${PIPESTATUS[0]}" -eq 0
           # pq-scitt is installed from requirements/ci.txt: the signed round trip must run here, not be skipped
-          grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
+          for t in test_verify_export_tamper test_time_stamp; do grep -qE "^$t \\(test_record\\.TestPqScitt(\\.$t)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: $t did not run"; exit 1; }; done
           # scqubits is installed from requirements/ci.txt: its tests must run here, not be skipped
           grep -qE "^test_ingressi_chiusi \\(test_scqubits_adapter\\.TestConScqubits(\\.test_ingressi_chiusi)?\\) \\.\\.\\. ok" ../unittest.log || { echo "scqubits: its tests did not run"; exit 1; }
           grep -qE "^test_s1_rete_bloccata \\(test_multiport\\.TestSandbox_appcontainer(\\.test_s1_rete_bloccata)?\\) \\.\\.\\. ok" ../unittest.log || { echo "appcontainer: the S1 test did not run"; exit 1; }
@@ -280,5 +280,5 @@ jobs:
           python -B -m unittest -v test_rotor_spectrum test_guaranteed_intervals test_spherical_rotor test_mathieu test_fluxonium test_generative_inputs test_determinism test_record test_strings_outward 2>&1 | tee ../unittest.log
           test "${PIPESTATUS[0]}" -eq 0
           # pq-scitt is installed above: the signed round trip must run here, not be skipped
-          grep -qE "^test_verify_export_tamper \\(test_record\\.TestPqScitt(\\.test_verify_export_tamper)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: the signed round trip did not run"; exit 1; }
+          for t in test_verify_export_tamper test_time_stamp; do grep -qE "^$t \\(test_record\\.TestPqScitt(\\.$t)?\\) \\.\\.\\. ok" ../unittest.log || { echo "pq-scitt: $t did not run"; exit 1; }; done
           cd .. && if python -c "import flint" 2>/dev/null; then echo "determinism hash: $(python -m rigorous_levels.reproduce --hash) (free-threaded 3.14t, python-flint $(python -c 'import flint; print(flint.__version__)'))"; else echo "determinism hash: not computed (python-flint has no wheel here)"; fi

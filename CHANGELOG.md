@@ -7,7 +7,11 @@ were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, 
 
 ## Unreleased
 
-- CI and test requirements only; the package is unchanged. On macOS x86-64 the tests used cryptography 48.0.1, which has
+- An RFC 3161 time-stamp on the signed export of a ledger of records, with pq-scitt 0.3.0 (`pq-scitt timestamp`): no
+  change in this package. `tests/test_record.py` makes a time-stamping authority with `openssl`, stamps the export of
+  three records and verifies it; the export without the token (`marca_assente`) and the token checked against another
+  root (`marca_non_valida`) are refused. The CI installs pq-scitt 0.3.0 (it was 0.2.1) and fails if this test is skipped.
+- CI and test requirements. On macOS x86-64 the tests used cryptography 48.0.1, which has
   CVE-2026-69247, CVE-2026-69248 and CVE-2026-69249 (fixed in 49.0.0 and 50.0.0). They now use 50.0.1 there too, built by
   pip from the sdist: cryptography has no macOS x86-64 wheel since 49.0.0.
 

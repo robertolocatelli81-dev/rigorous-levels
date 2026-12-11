@@ -639,7 +639,11 @@ class TestCommandLine(unittest.TestCase):
 class TestPqScitt(unittest.TestCase):
     """C1, C2 of the preregistration: pq-scitt verifies the ledger and signs it with ML-DSA-65."""
 
-    def test_verify_export_tamper(self):
+    @staticmethod
+    def pq(*args):
+        return subprocess.run([sys.executable, "-m", "pq_scitt", *args], capture_output=True, text=True, timeout=300)
+
+    def ledger(self):
         from rigorous_levels import record as R
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d)
@@ -650,9 +654,21 @@ class TestPqScitt(unittest.TestCase):
             lines.append(json.dumps(prev, sort_keys=True, separators=(",", ":")))
         with open(led, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")
+        return d, led, lines
 
-        def pq(*args):
-            return subprocess.run([sys.executable, "-m", "pq_scitt", *args], capture_output=True, text=True, timeout=300)
+    def export(self, d, led):
+        out = os.path.join(d, "export")
+        r = self.pq("export", led, out, "--nome", "rl", "--payload", "chiaro", "--effimere", "--alg", "-49")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(os.path.join(out, "manifest.json"), encoding="utf-8") as f:
+            keys = json.load(f)["chiavi_pubbliche_da_confrontare_fuori_banda"]
+        ts, pol = keys["ts"], keys["politica"]
+        self.assertEqual((ts[0], len(ts[1])), (-49, 2 * 1952))           # ML-DSA-65 public key
+        return out, ["--alg", "-49", "--ts-pub", ts[1], "--politica-pub", pol[1]]
+
+    def test_verify_export_tamper(self):
+        pq = self.pq
+        d, led, lines = self.ledger()
         r = pq("verify-ledger", led)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(json.loads(r.stdout)["verdict"], "PASS")
@@ -661,14 +677,8 @@ class TestPqScitt(unittest.TestCase):
             f.write("\n".join(lines).replace('"state":"GUARANTEED"', '"state":"WIDE"', 1) + "\n")
         r = pq("verify-ledger", bad)
         self.assertNotEqual(r.returncode, 0)
-        out = os.path.join(d, "export")
-        r = pq("export", led, out, "--nome", "rl", "--payload", "chiaro", "--effimere", "--alg", "-49")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        with open(os.path.join(out, "manifest.json"), encoding="utf-8") as f:
-            keys = json.load(f)["chiavi_pubbliche_da_confrontare_fuori_banda"]
-        ts, pol = keys["ts"], keys["politica"]
-        self.assertEqual((ts[0], len(ts[1])), (-49, 2 * 1952))           # ML-DSA-65 public key
-        args = ["verify", out, "--alg", "-49", "--ts-pub", ts[1], "--politica-pub", pol[1]]
+        out, keys = self.export(d, led)
+        args = ["verify", out, *keys]
         r = pq(*args)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         leaf = os.path.join(out, "ts_000002.cose")
@@ -680,6 +690,46 @@ class TestPqScitt(unittest.TestCase):
         r = pq(*args)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("REFUSED", r.stdout + r.stderr)
+
+    @unittest.skipUnless(shutil.which("openssl"), "openssl absent")
+    def test_time_stamp(self):
+        # an RFC 3161 token of a TSA made here (no network): required once the verifier names the TSA's root
+        # (a comment, not a docstring: with a docstring `unittest -v` writes "ok" on another line, and ci.yml reads that line)
+        d, led, _ = self.ledger()
+        out, keys = self.export(d, led)
+
+        def path(name):
+            return os.path.join(d, name)
+
+        def ssl(*args):
+            r = subprocess.run(["openssl", *args], capture_output=True, text=True, timeout=120, cwd=d)
+            self.assertEqual(r.returncode, 0, r.stderr)
+        with open(path("tsa.cnf"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=test\n"
+                    "[ca]\nbasicConstraints=critical,CA:true\nkeyUsage=critical,keyCertSign\n"
+                    "[tsa_cert]\nextendedKeyUsage=critical,timeStamping\n"
+                    "[tsa]\ndefault_tsa=t\n[t]\nserial=serial\ndefault_policy=1.2.3.4\ndigests=sha512\n"
+                    "signer_digest=sha256\ness_cert_id_alg=sha256\n")
+        for ca in ("ca", "other"):
+            ssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", ca + ".key", "-out", ca + ".pem", "-days", "2",
+                "-subj", "/CN=" + ca, "-config", "tsa.cnf", "-extensions", "ca")
+        ssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", "tsa.key", "-out", "tsa.csr", "-subj", "/CN=tsa",
+            "-config", "tsa.cnf")
+        ssl("x509", "-req", "-in", "tsa.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", "2", "-days", "1",
+            "-out", "tsa.pem", "-extfile", "tsa.cnf", "-extensions", "tsa_cert")
+        r = self.pq("timestamp", "request", out, path("request.tsq"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        ssl("ts", "-reply", "-queryfile", "request.tsq", "-signer", "tsa.pem", "-inkey", "tsa.key", "-config", "tsa.cnf",
+            "-out", "reply.tsr")
+        stamped, root = path("stamped"), ["--tsa-ca", path("ca.pem")]
+        r = self.pq("timestamp", "attach", out, path("reply.tsr"), stamped, *root, *keys)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.pq("verify", stamped, *root, *keys)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for folder, ca, reason in ((out, root, "marca_assente"), (stamped, ["--tsa-ca", path("other.pem")], "marca_non_valida")):
+            r = self.pq("verify", folder, *ca, *keys)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn(reason, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":
