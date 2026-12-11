@@ -279,6 +279,8 @@ class TestHilbertSpace(unittest.TestCase):
         self.assertTrue(6e-7 < shift < 6.3e-7, shift)
         good = A.guaranteed_from_scqubits(self.system(levels=15), 6, 1e-9)
         self.assertEqual((good.verdict.overall, good.intervals.state), ("INSIDE", "GUARANTEED"))
+        norm = 4 * 0.3 * 30.25 ** 2 + 15 + 6 * 12 + 2 * 0.1 * 30 * 12 ** 0.5         # transmon, photons, coupling
+        self.assertAlmostEqual(good.tolerance / (32 * 2.0 ** -52 * norm), 1, places=9)
         self.assertEqual(A.guaranteed_from_scqubits(self.system(), 6, 1e-9, tolerance=1e-6).verdict.overall, "INSIDE_TOLERANCE")
         few = A.guaranteed_from_scqubits(self.system(levels=15, photons=3), 6, 1e-9)         # too few photons
         self.assertEqual(few.verdict.overall, "OUTSIDE")
@@ -289,6 +291,11 @@ class TestHilbertSpace(unittest.TestCase):
             with self.subTest(**kw):
                 c = A.guaranteed_from_scqubits(self.system(levels=15, **kw), 4, 1e-9)
                 self.assertEqual((c.verdict.overall, c.intervals.strings), ("INSIDE", want))
+        hs = self.system(levels=15, form=None)
+        t, o = hs.subsystem_list
+        hs.add_interaction(g=0.1, op1=(t.n_operator() * (1 + 1e-8), t), op2=(o.creation_operator() + o.annihilation_operator(), o))
+        with self.assertRaises(A.InputRejected):                        # 1e-8 of the coupling off: g is not the one read
+            A.guaranteed_from_scqubits(hs, 4, 1e-9)
         free = A.guaranteed_from_scqubits(self.system(levels=15, form=None), 4, 1e-9)        # no coupling: G = 0
         self.assertEqual(free.verdict.overall, "INSIDE")
         self.assertNotEqual(free.intervals.strings, want)
@@ -304,6 +311,24 @@ class TestHilbertSpace(unittest.TestCase):
             A.guaranteed_from_scqubits(sq.HilbertSpace([t]), 3)
         with self.assertRaises(A.InputRejected):
             A.guaranteed_from_scqubits(self.system(levels=2, photons=2), 5)                  # 4 states, 5 asked
+
+    def test_a_matrix_that_cannot_tell_is_refused(self):
+        """one level or one photon kept: the matrix of g cos φ (a + a†) can be the one of g n (a + a†); and a small g is
+        compared at its own scale. Positive control: each was given guaranteed intervals of another H, or of another g"""
+        import scqubits as sq
+        for op, kept, g in (("sin_phi_operator", (1, 12), 0.1), ("cos_phi_operator", (6, 1), 0.1),
+                            ("n_operator", (6, 1), 0.1), ("n_operator", (1, 12), 0.1), ("cos_phi_operator", (6, 12), 1e-12),
+                            ("cos_phi_operator", (6, 12), 3e-13)):
+            with self.subTest(op=op, kept=kept, g=g):
+                t = sq.Transmon(EJ=15.0, EC=0.3, ng=0.0 if op != "n_operator" else 0.25, ncut=30, truncated_dim=kept[0])
+                o = sq.Oscillator(E_osc=6.0, truncated_dim=kept[1])
+                hs = sq.HilbertSpace([t, o])
+                hs.add_interaction(g=g, op1=getattr(t, op), op2=(o.creation_operator() + o.annihilation_operator(), o))
+                with self.assertRaises(A.InputRejected):
+                    A.guaranteed_from_scqubits(hs, 1, 1e-9)
+        small = A.guaranteed_from_scqubits(self.system(g=1e-9), 1, 1e-9)      # still told apart
+        self.assertEqual(small.verdict.overall, "INSIDE")
+        self.assertEqual(A.guaranteed_from_scqubits(self.system(levels=1, photons=1, form=None), 1, 1e-9).verdict.overall, "INSIDE")
 
 
 if __name__ == "__main__":

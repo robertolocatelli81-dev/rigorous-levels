@@ -235,7 +235,8 @@ class ScqubitsCheck:
 def _coupled(hs) -> Tuple[Rotor, float, float, Tuple[int, int, int], float]:
     """(rotor, Omega, G, cutoff, float floor) of a scqubits.HilbertSpace that is a Transmon, an Oscillator and one term
     G n (a + a†); any other is refused. G is read from the term; that the term IS G n (a + a†), however it was
-    written (factors in either order, or G n a with add_hc), is checked on the matrix scqubits builds."""
+    written (factors in either order, or G n a with add_hc), is checked on the matrix scqubits builds, and refused when
+    that matrix cannot tell."""
     subs = list(hs.subsystem_list)
     names = [type(s).__name__ for s in subs]
     if sorted(names) != ["Oscillator", "Transmon"]:
@@ -257,7 +258,11 @@ def _coupled(hs) -> Tuple[Rotor, float, float, Tuple[int, int, int], float]:
     x = vo.conj().T @ (low + low.T) @ vo
     want = g * (np.kron(n, x) if names[0] == "Transmon" else np.kron(x, n))
     got = hs.interaction_hamiltonian(bare_esys=esys).full() if terms else want
-    small = 1e-12 * max(1.0, abs(g)) * (ncut + 1) * math.sqrt(do)
+    small = 1e-12 * abs(g) * (ncut + 1) * math.sqrt(do)
+    # one level kept of a part: g cos φ (a + a†) and 2g n (a + a†) can give the matrix of g n (a + a†)
+    if g and (min(dt, do) < 2 or not np.abs(want).max() > 3 * small):
+        raise InputRejected("HilbertSpace: the matrix of the interaction does not tell which one it is (two levels or more "
+                            "of each part are needed)")
     if got.shape != want.shape or not np.abs(got - want).max() <= small:
         if got.shape != want.shape or not np.abs(got - 2 * want).max() <= small:
             raise InputRejected("HilbertSpace: the interaction is not g n (a + a†)")

@@ -12,8 +12,10 @@ were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, 
   keeps `truncated_dim` levels of each part and does not say what that costs: with its default of 6 transmon levels the
   fourth joint level of the test's example (E_J 15, E_C 0.3, n_g 0.25, resonator 6, g 0.1 GHz) is 6.2e-7 GHz above the
   true one; with 15 levels all six are inside. The coupling is checked on the matrix scqubits builds, in whatever form
-  it was written; an expression, a `Qobj`, two terms or another operator is refused. `multiport.compare` and
-  `assert_inside` take `CoupledIntervals` too. Measured with scqubits 5.0.
+  it was written; an expression, a `Qobj`, two terms or another operator is refused, and so is a
+  coupling whose matrix does not tell which one it is (one level kept of a part).
+  `multiport.compare` and `assert_inside` take `CoupledIntervals` too. Measured with scqubits 5.0, and with 4.3.1 on
+  qutip 5.2.3; scqubits 4.3.1 on qutip 5.3.1 raises a TypeError of its own on every `HilbertSpace`.
 - An RFC 3161 time-stamp on the signed export of a ledger of records, with pq-scitt 0.3.0 (`pq-scitt timestamp`): no
   change in this package. `tests/test_record.py` makes a time-stamping authority with `openssl`, stamps the export of
   three records and verifies it; the export without the token (`marca_assente`) and the token checked against another
