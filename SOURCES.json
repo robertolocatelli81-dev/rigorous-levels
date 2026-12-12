@@ -1,0 +1,26 @@
+{
+  "format": "omega-sources/1",
+  "sources": [
+    {
+      "id": "gitleaks",
+      "kind": "github-release",
+      "ref": "gitleaks/gitleaks",
+      "pinned": "v8.30.1",
+      "why": "secret scan of every push (.github/workflows, release binary and checksum pinned)"
+    },
+    {
+      "id": "pq-scitt",
+      "kind": "github-release",
+      "ref": "robertolocatelli81-dev/pq-scitt",
+      "pinned": "v0.3.0",
+      "why": "the signed ledger of records in the tests (requirements/ci.txt, wheel sha256 pinned)"
+    },
+    {
+      "id": "omega-nucleo-fonti",
+      "kind": "github-commit",
+      "ref": "robertolocatelli81-dev/omega-nucleo-comune@main:fonti.py",
+      "pinned": "58268c0b80fc66f3bd18c433619b5de7e36a5261",
+      "why": "this check itself (.github/workflows/sources-drift.yml checks out fonti.py at this commit)"
+    }
+  ]
+}

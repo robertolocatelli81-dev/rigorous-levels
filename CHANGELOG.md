@@ -26,6 +26,9 @@ changes; it is released when the tag `v0.6.0` has its GitHub release.
   pip from the sdist: cryptography has no macOS x86-64 wheel since 49.0.0. 51.0.1 everywhere, not 50.0.1: 50.0.1 has no
   Windows ARM64 wheel.
 - CI: the Windows job (AppContainer + Job Object engine, S1–S7) runs on Windows ARM64 too, Python 3.12 and 3.14.
+- It updates itself (it proposes, it does not apply): Dependabot every week for the Actions and pip; the CI also runs
+  every Tuesday; `SOURCES.json` lists the pq-scitt release the tests install and gitleaks, and
+  `.github/workflows/sources-drift.yml` checks them every Tuesday with `fonti.py` of omega-nucleo-comune.
 
 ## 0.5.0 — 2026-12-10
 
