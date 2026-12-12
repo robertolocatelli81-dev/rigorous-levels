@@ -21,8 +21,10 @@ were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, 
   three records and verifies it; the export without the token (`marca_assente`) and the token checked against another
   root (`marca_non_valida`) are refused. The CI installs pq-scitt 0.3.0 (it was 0.2.1) and fails if this test is skipped.
 - CI and test requirements. On macOS x86-64 the tests used cryptography 48.0.1, which has
-  CVE-2026-69247, CVE-2026-69248 and CVE-2026-69249 (fixed in 49.0.0 and 50.0.0). They now use 50.0.1 there too, built by
-  pip from the sdist: cryptography has no macOS x86-64 wheel since 49.0.0.
+  CVE-2026-69247, CVE-2026-69248 and CVE-2026-69249 (fixed in 49.0.0 and 50.0.0). They now use 51.0.1 there too, built by
+  pip from the sdist: cryptography has no macOS x86-64 wheel since 49.0.0. 51.0.1 everywhere, not 50.0.1: 50.0.1 has no
+  Windows ARM64 wheel.
+- CI: the Windows job (AppContainer + Job Object engine, S1–S7) runs on Windows ARM64 too, Python 3.12 and 3.14.
 
 ## 0.5.0 — 2026-12-10
 

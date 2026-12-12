@@ -20,5 +20,6 @@ sympy==1.14.0
 # pq-scitt 0.3.0 declares cryptography>=50.0.1 (its metadata); the cryptography wheels have ML-DSA since 48.0.0.
 # Since 49.0.0 cryptography has no macOS x86-64 wheel: there pip builds it from the sdist (Rust and OpenSSL, ci.yml, job
 # macos). Until 2026-12-10 this file had 48.0.1 there, which has CVE-2026-69247, CVE-2026-69248 and CVE-2026-69249.
-cryptography==50.0.1
+# 51.0.1 since 2026-12-12: 50.0.1 has no Windows ARM64 wheel, 51.0.1 has one (cp311-abi3-win_arm64, PyPI, read today).
+cryptography==51.0.1
 pq-scitt @ https://github.com/robertolocatelli81-dev/pq-scitt/releases/download/v0.3.0/pq_scitt-0.3.0-py3-none-any.whl#sha256=c55d411843c2032a146ec7108eea7672a402661e3a959ea9025c836acc07f810

@@ -194,10 +194,11 @@ jobs:
 
   # ── Windows: everything that is not a sandbox, plus the AppContainer + Job Object engine (S1–S7) ──
   windows:
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [windows-latest, windows-11-arm]   # x64 and ARM64: the AppContainer + Job Object engine on both processors
         python: ["3.12", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -253,7 +254,7 @@ jobs:
           # scqubits is installed from requirements/ci.txt: its tests must run here, not be skipped
           grep -qE "^test_ingressi_chiusi \\(test_scqubits_adapter\\.TestConScqubits(\\.test_ingressi_chiusi)?\\) \\.\\.\\. ok" ../unittest.log || { echo "scqubits: its tests did not run"; exit 1; }
           grep -qE "^test_s1_rete_bloccata \\(test_multiport\\.TestSandbox_appcontainer(\\.test_s1_rete_bloccata)?\\) \\.\\.\\. ok" ../unittest.log || { echo "appcontainer: the S1 test did not run"; exit 1; }
-          cd .. && python -m rigorous_levels.reproduce && echo "determinism hash: $(python -m rigorous_levels.reproduce --hash) (windows, python ${{ matrix.python }})"
+          cd .. && python -m rigorous_levels.reproduce && echo "determinism hash: $(python -m rigorous_levels.reproduce --hash) (${{ matrix.os }}, python ${{ matrix.python }})"
 
   # ── Free-threaded Python 3.14t: the pure-math modules (python-flint publishes cp314t wheels? measured here: the job
   #    reports which dependencies have wheels and skips the modules whose dependency is missing) ──
@@ -270,7 +271,7 @@ jobs:
         run: |
           python -c 'import sys; print(sys.version, "GIL enabled:", sys._is_gil_enabled())'
           for p in numpy scipy python-flint sympy mpmath; do python -m pip install --only-binary=:all: "$p" || echo "NO WHEEL: $p"; done
-          # cryptography 50.0.1 has cp314t wheels and the pq-scitt wheel is pure Python: the same pinned lines as requirements/ci.txt
+          # cryptography 51.0.1 has cp314t wheels and the pq-scitt wheel is pure Python: the same pinned lines as requirements/ci.txt
           grep -E "^(cryptography|pq-scitt)" requirements/ci.txt > "$RUNNER_TEMP/pq.txt"
           python -m pip install --only-binary=:all: -r "$RUNNER_TEMP/pq.txt"
           python -m pip install --no-deps .
