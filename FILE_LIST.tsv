@@ -8,7 +8,7 @@
 # managed = a file that Dependabot updates through reviewed pull requests (only .github/workflows/*.yml, a closed list in check_tree.py): the path is in the closed list, the sha256 column is "-".
 .github/workflows/ci.yml	-	managed	-
 .gitignore	38aa872843f05008de09056f5acb78835d8a8c9b21bc68854ec2f78b8c86fb07	new	-
-CONTRIBUTING.md	191b5b1ec911303ec064ed8c4643747380598a34e80aa383a01373327b9c6483	new	-
+CONTRIBUTING.md	05a333a543fdeefb34f2ca028bcd1d7cade002a355e4f6ba6388b73b70bfa55b	new	-
 LICENSE	cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30	new	-
 MANIFEST.in	c6c25ee779f8b860fed2f34ec38128f36da094ae39cdb046af5b4841e44b1bda	new	-
 NOTICE	70c60f70a8f6a42159b146b67a288cfa669d9247d90fd52d5907258acaad28e7	new	-
@@ -32,7 +32,7 @@ tests/test_duffing_vs_transmon.py	c71d3d902a6b67d9bad01a86fc7347b25afc925f853c7c
 CHANGELOG.md	7ba39d814041b316a42416ff9d966d1f1d5491dfc47405c5a3ce064eb91c7677	new	-
 bench/fluxonium_devices.py	c2b28fae5297dc379b1ad805ea515ef8fc174282696a6b843501862cb7ccbf01	new	-
 bench/mathieu_vs_scipy.py	372ca437311ce4433651603fd61cc98960213669943c0dcf5c652828bb148497	new	-
-bench/matrix.sh	54422a03920dcc4aca7346ba22176ef138232083db5a8260b2fdf25331dde000	new	-
+bench/matrix.sh	ab0a5f852d72eac3cbaaa032f7dbca9adfae8d69dff2606e11b924bf94d87f2e	new	-
 docs/PORT_CONTRACT.md	2ea1a9e12a38f823b05e4609a115be5ba6db2859e3d9de6ab1a60ee1b36663c7	new	-
 docs/THRESHOLD_RULE.md	b2b788498ec2eddcef165a00e8b67b3e6a0bd4e8e3cc746c817b47083b89ff79	new	-
 src/rigorous_levels/_compat.py	b0bfefed0f17a40674c8486e23f3cac0d7eedc5cf80efc17ceb8504e81859887	new	-
@@ -92,3 +92,5 @@ tests/test_coupled_resonator.py	df7530fbfc7dd941c3ee703100f10f604306421b139e9003
 src/rigorous_levels/record.py	5ed570d6c29712975e9ade6d021abfd83f85da5d2346099577af086d3be8c7fd	new	-
 tests/test_record.py	6868196b9098438af633d277fb0b94079086b12be730213c3ca3be83a45127d0	new	-
 tests/test_strings_outward.py	c32fbc43177e0c83a6668b2f58ed0ede8dc93724d204dfaa8450132ddc679427	new	-
+bench/bell_witness_exact.py	2170b8b062753155152f32f52f1073229378edfaba2c57f6ae3df5f3ce852ecc	new	-
+tests/test_bell_witness_exact.py	eb0d133615b29bf27e9bf7fff738ce89de43632ae4701ce473b57d1b0252b60f	new	-
