@@ -10,6 +10,16 @@ were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, 
 - CI and test requirements only; the package is unchanged. On macOS x86-64 the tests used cryptography 48.0.1, which has
   CVE-2026-69247, CVE-2026-69248 and CVE-2026-69249 (fixed in 49.0.0 and 50.0.0). They now use 50.0.1 there too, built by
   pip from the sdist: cryptography has no macOS x86-64 wheel since 49.0.0.
+- New bench `bench/bell_witness_exact.py` (in the sdist, not in the installed package): exact certificates for the two
+  linear-cluster witnesses of Li, Hu, Deng, Scarani, "Cluster-State Witnesses of Finite-Speed Hidden Influences",
+  arXiv 2608.05271v1 (2026-08-05), eq. 5 and 6. With the observables of the paper the largest eigenvalue of the Bell
+  operator is 4+2*sqrt2 (LC4) and 6+4*sqrt2 (LC5): exact LDL^T in Q(sqrt 2), and (L - 1e-6)*I - W is not semidefinite.
+  The bounds over their hidden-influence set (no-signalling distributions in which B and C are local given the early
+  parties) are 6 and 10: the LP is solved in floats only to find a rational primal and a rational dual, and both are
+  checked with fractions. A term outside the grammar (unknown party, setting other than 0 or 1, a party named twice, a
+  coefficient that is not an integer), a matrix that is not symmetric and an LP that was not solved are refused, and
+  the script exits with 1 if a certificate fails. `tests/test_bell_witness_exact.py` is in the jobs linux, linux-arm,
+  macos, windows and free-threaded (3.14t, where numpy and scipy install from wheels) of ci.yml.
 
 ## 0.5.0 — 2026-12-10
 

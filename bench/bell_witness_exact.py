@@ -94,6 +94,18 @@ LC5 = [
 ]
 
 
+def term(cf, s, parties):
+    """Closed reading of one term: an integer coefficient and distinct parties of `parties`, each with setting 0 or 1."""
+    if type(cf) is not int:
+        raise ValueError(f"coefficient {cf!r}: an integer is required, the certificate is exact")
+    t = {}
+    for x in s.split():
+        if len(x) != 2 or x[0] not in parties or x[1] not in "01" or x[0] in t:
+            raise ValueError(f"term {s!r}: {x!r} is not a party of {parties!r} with setting 0 or 1, named once")
+        t[x[0]] = int(x[1])
+    return t
+
+
 def kron(A, B):
     return [
         [A[i][j] * B[k][l] for j in range(len(A)) for l in range(len(B))] for i in range(len(A)) for k in range(len(B))
@@ -104,7 +116,7 @@ def bell_operator(terms, parties):
     d = 2 ** len(parties)
     W = [[Q2(0)] * d for _ in range(d)]
     for cf, s in terms:
-        t = {x[0]: int(x[1]) for x in s.split()}
+        t = term(cf, s, parties)
         M = [[Q2(1)]]
         for p in parties:
             M = kron(M, OPS[p][t[p]] if p in t else q2m(I2))
@@ -116,6 +128,8 @@ def psd_singular(M):
     """LDLᵀ esatta su matrice simmetrica in Q(√2). Ritorna (psd, n_pivot_nulli)."""
     A = [r[:] for r in M]
     n = len(A)
+    if any(len(r) != n for r in A) or any((A[i][j] - A[j][i]).sign() != 0 for i in range(n) for j in range(i)):
+        raise ValueError("not a symmetric square matrix")  # not an assert: python -O would drop it
     zeros = 0
     for k in range(n):
         s = A[k][k].sign()
@@ -139,7 +153,6 @@ def psd_singular(M):
 def quantum_certificate(terms, parties, L):
     W = bell_operator(terms, parties)
     d = len(W)
-    assert all((W[i][j] - W[j][i]).sign() == 0 for i in range(d) for j in range(d)), "W non simmetrica"
     M = [[(L if i == j else Q2(0)) - W[i][j] for j in range(d)] for i in range(d)]
     return psd_singular(M)
 
@@ -147,6 +160,8 @@ def quantum_certificate(terms, parties, L):
 # ---------------- LP HIC (Li et al.): parti precoci fanno da «sorgente», le altre strategie deterministiche -------------
 def hic_lp(terms, parties, early):
     n = len(parties)
+    if len(set(parties)) != n or not set(early) <= set(parties):
+        raise ValueError(f"parties {parties!r} must be distinct and contain the early ones {early!r}")
     late = [p for p in parties if p not in early]
     sh = (2,) * (2 * n)
 
@@ -155,7 +170,7 @@ def hic_lp(terms, parties, early):
 
     cv = np.zeros(2 ** (2 * n))
     for cf, st in terms:
-        t = {x[0]: int(x[1]) for x in st.split()}
+        t = term(cf, st, parties)
         s = tuple(t.get(p, 0) for p in parties)
         for o in itertools.product((0, 1), repeat=n):
             cv[idx(o, s)] += cf * (-1) ** sum(o[i] for i, p in enumerate(parties) if p in t)
@@ -216,8 +231,13 @@ def rat(v, den=10**6):
 
 
 def lp_certificate(A, b, c, res):
+    if getattr(res, "status", 0) != 0:
+        raise ValueError("the LP was not solved: no certificate")
+    if not all(np.array_equal(v, np.round(v)) for v in (A, b, c)):
+        raise ValueError("A, b, c must be integers for an exact check")
+    if len(res.x) != len(c) or len(res.eqlin.marginals) != len(b):
+        raise ValueError("solution and system of different sizes")
     Ai = [[F(int(round(x))) for x in r] for r in A]
-    assert np.allclose(A, np.round(A))
     bi = [F(int(round(x))) for x in b]
     ci = [F(int(round(x))) for x in c]
     # primale: solo il supporto, risolto esatto con sympy sul supporto
@@ -241,14 +261,17 @@ def lp_certificate(A, b, c, res):
 
 
 def main():
-    print("Valore quantistico (λ_max esatto dell'operatore di Bell):")
+    ok = True
+    # ASCII only: a cp1252 pipe or console (Windows) cannot encode the Greek and mathematical signs
+    print("Valore quantistico (lambda_max esatto dell'operatore di Bell):")
     for name, terms, parties, L in (("LC4", LC4, "ABCD", Q2(4, 2)), ("LC5", LC5, "ABCDE", Q2(6, 4))):
         psd, z = quantum_certificate(terms, parties, L)
         print(
-            f"  {name}: L = {L.a}+{L.b}√2  L·I−W semidefinita = {psd}, pivot nulli = {z}  -> λ_max = L esatto: {psd and z > 0}"
+            f"  {name}: L = {L.a}+{L.b}*sqrt2  L*I-W semidefinita = {psd}, pivot nulli = {z}  -> lambda_max = L esatto: {psd and z > 0}"
         )
         psd2, _ = quantum_certificate(terms, parties, L - Q2(F(1, 10**6)))
-        print(f"        controllo positivo: (L − 1e-6)·I − W semidefinita = {psd2} (deve essere False)")
+        ok = ok and psd and z > 0 and not psd2
+        print(f"        controllo positivo: (L - 1e-6)*I - W semidefinita = {psd2} (deve essere False)")
     print("Limite HIC (LP con certificato razionale):")
     for name, terms, parties, early, B in (("LC4", LC4, "ABCD", "AD", 6), ("LC5", LC5, "ABCDE", "ADE", 10)):
         A, b, c, res = hic_lp(terms, parties, early)
@@ -257,7 +280,8 @@ def main():
             f"  {name}: float {-res.fun:.9f}; primale razionale ammissibile = {po}, valore {pv}; "
             f"duale razionale ammissibile = {do}, valore {dv}  -> limite = {B} esatto: {po and do and pv == dv == B}"
         )
-    return 0
+        ok = ok and po and do and pv == dv == B
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
