@@ -3,8 +3,22 @@
 All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2026-11-12 (GitHub release with attested wheel and sdist; on PyPI since 2026-11-14, the same files) and
 0.3.1 on 2026-11-22 (GitHub release with wheel and sdist; on PyPI since the same day, the same files). 0.1.0 and 0.2.0
 were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, the same files). 0.5.0 on 2026-12-10
-(GitHub release; on PyPI the same day, the same files). 0.5.1 is dated 2026-12-14, the day of its last changes; it is
-released when the tag `v0.5.1` has its GitHub release.
+(GitHub release; on PyPI the same day, the same files). 0.5.1 on 2026-12-14 (GitHub release; on PyPI). 0.5.2 is dated
+2026-12-17, the day of its last changes; it is released when the tag `v0.5.2` has its GitHub release.
+
+## 0.5.2 — 2026-12-17
+
+Security fix, Windows only: the `appcontainer` isolation engine ran `icacls` by its bare name.
+
+- To grant the AppContainer SID access to the files of a run, `isolation._icacls` ran `["icacls", ...]`. For a bare
+  name Windows looks in the folder of python.exe and in the current folder before System32, so a program named
+  `icacls.exe` left in the folder from which a run is started would have run instead, with the caller's rights and
+  outside the sandbox. Present since 0.3.0. icacls is now the one of the system directory, by its full path
+  (`_icacls_exe`, GetSystemDirectoryW; if that directory cannot be read the engine is refused as missing). Other
+  systems are not affected.
+- `tests/test_multiport.py`, `TestIcaclsFullPath20261217`: the command starts with that path and a refusing icacls
+  still raises, on every system (the process is replaced); on Windows the real path is checked to be an absolute path
+  to an existing file. The test fails on 0.5.1 (measured).
 
 ## 0.5.1 — 2026-12-14
 

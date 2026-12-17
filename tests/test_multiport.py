@@ -3053,5 +3053,28 @@ class TestWorkFolderClosed20261120(unittest.TestCase):
                     self.assertEqual(u.state, "OK", u)
 
 
+class TestIcaclsFullPath20261217(unittest.TestCase):
+    """appcontainer grants run icacls by its full path in the system directory, never by its bare name: for a bare name
+    Windows looks in the folder of python.exe and in the current folder before System32. Run on every system (the
+    process is replaced); on Windows the real path is checked too."""
+
+    def test_the_command_starts_with_the_system_icacls(self):
+        from unittest import mock
+        from rigorous_levels import isolation
+        seen = []
+        done = subprocess.CompletedProcess([], 0, b"", b"")
+        with mock.patch.object(isolation.subprocess, "run", lambda argv, **kw: seen.append(argv) or done), \
+                mock.patch.object(isolation, "_icacls_exe", return_value="SYS-icacls"):
+            isolation._icacls(os.getcwd(), "S-1-15-2-1", "RX")
+        self.assertEqual([a[0] for a in seen], ["SYS-icacls"])
+        refused = subprocess.CompletedProcess([], 5, b"", b"denied")
+        with mock.patch.object(isolation.subprocess, "run", lambda argv, **kw: refused), \
+                mock.patch.object(isolation, "_icacls_exe", return_value="SYS-icacls"), \
+                self.assertRaises(isolation.SandboxMissing):
+            isolation._icacls(os.getcwd(), "S-1-15-2-1", "RX")
+        if os.name == "nt":
+            self.assertTrue(os.path.isabs(isolation._icacls_exe()) and os.path.isfile(isolation._icacls_exe()))
+
+
 if __name__ == "__main__":
     unittest.main()

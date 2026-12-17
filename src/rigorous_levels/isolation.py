@@ -689,11 +689,22 @@ def _appcontainer_sid(ctypes, wintypes, name: str):
     return sid, s.value
 
 
+def _icacls_exe() -> str:
+    """icacls.exe of the Windows system directory, by its full path: for a bare name Windows looks in the folder of
+    python.exe and in the current folder before System32, so a program named icacls.exe left there would run."""
+    import ctypes
+    buf = ctypes.create_unicode_buffer(32768)
+    n = ctypes.windll.kernel32.GetSystemDirectoryW(buf, len(buf))
+    if not 0 < n < len(buf):
+        raise SandboxMissing("appcontainer: the Windows system directory could not be read")
+    return os.path.join(buf.value, "icacls.exe")
+
+
 def _icacls(path: str, sid_str: str, rights: str) -> None:
     """Grants `rights` (RX or M) on `path` to the AppContainer SID with inheritance: an AppContainer process reads
     only what is granted to its SID (or to ALL APPLICATION PACKAGES)."""
     flags = "(OI)(CI)" if os.path.isdir(path) else ""
-    r = subprocess.run(["icacls", path, "/grant", f"*{sid_str}:{flags}{rights}", "/Q"], capture_output=True,
+    r = subprocess.run([_icacls_exe(), path, "/grant", f"*{sid_str}:{flags}{rights}", "/Q"], capture_output=True,
                        timeout=600, env=_client_env())
     if r.returncode != 0:
         raise SandboxMissing(f"appcontainer: icacls on {path!r} failed: {r.stderr.decode('utf-8', 'replace')[-200:]}")
