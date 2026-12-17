@@ -323,7 +323,8 @@ def _rooted(path: str) -> bool:
 def _which(name: str) -> Optional[str]:
     """The engine executable from PATH, or None. On Windows `shutil.which` looks in the current folder before PATH
     (documentation of shutil.which; NoDefaultCurrentDirectoryInExePath turns it off from Python 3.12), so a podman.exe,
-    docker.exe or wasmtime.exe left in the folder from which a run is started would be the engine, outside any sandbox.
+    docker.exe, bwrap.exe or wasmtime.exe left in the folder from which a run is started would be the engine, outside any
+    sandbox (bwrap too: its probe starts whatever was found, on any system).
     A result that is not a full path is set aside, and <name>.exe is then looked for only in the folders of PATH that
     are full paths."""
     exe = shutil.which(name)

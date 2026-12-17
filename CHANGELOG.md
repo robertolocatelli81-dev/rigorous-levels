@@ -9,7 +9,8 @@ were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, 
 ## 0.5.2 — 2026-12-17
 
 Security fix, Windows only: a program left in the folder from which a run is started could run outside the sandbox,
-as `icacls.exe` (the `appcontainer` engine) or as `podman.exe`, `docker.exe` or `wasmtime.exe` (any engine looked for).
+as `icacls.exe` (the `appcontainer` engine) or as `podman.exe`, `docker.exe`, `bwrap.exe` or `wasmtime.exe` (the engines
+looked for in PATH).
 
 - To grant the AppContainer SID access to the files of a run, `isolation._icacls` ran `["icacls", ...]`. For a bare
   name Windows looks in the folder of python.exe and in the current folder before System32, so a program named
@@ -19,8 +20,11 @@ as `icacls.exe` (the `appcontainer` engine) or as `podman.exe`, `docker.exe` or 
   systems are not affected.
 - The engine executables were looked for with `shutil.which`, which on Windows looks in the current folder before
   PATH (Python documentation of `shutil.which`), and on Windows the executable found is not checked for its owner: with
-  `engine="auto"`, the default, `podman` is the first one tried, so a `podman.exe` (or `docker.exe`, `wasmtime.exe`)
-  left in that folder would have been started, with the caller's rights and outside the sandbox. Present since 0.3.0.
+  `engine="auto"`, the default, `podman` is the first one tried, so a `podman.exe` left in that folder would have been
+  started, with the caller's rights and outside the sandbox; so would a `docker.exe` or a `bwrap.exe` when the engines
+  before them in the order are not usable (the probe of `bwrap` starts what was found, on any system; one that
+  answers 0 is then taken as the engine), and a `wasmtime.exe` where the `wasm` engine is set up
+  (`RIGOROUS_LEVELS_PYTHON_WASM`) and reached. Present since 0.3.0.
   Now `isolation._which`, the only place that looks for an engine: a result that is not a full path is set aside and
   `<engine>.exe` is looked for only in the folders of PATH that are full paths; none there is "not found", as before.
   Other systems are unchanged: there PATH is the caller's and the executable must be root-owned or listed in
@@ -29,8 +33,9 @@ as `icacls.exe` (the `appcontainer` engine) or as `podman.exe`, `docker.exe` or 
   `os.name` and `shutil.which` are replaced): the icacls command starts with what `_icacls_exe` returns and a refusing
   icacls still raises; the path is the system directory + `icacls.exe` and a call that fails is SandboxMissing; an
   engine in the current folder is never the one returned. On Windows also the real icacls path (an absolute path to an
-  existing file) and the real `shutil.which` with the three programs in the current folder. All four tests fail on
+  existing file) and the real `shutil.which` with the four programs in the current folder. All four tests fail on
   0.5.1.
+- README and CITATION.cff: the Zenodo DOI of 0.5.1, 10.5281/zenodo.25207188.
 
 ## 0.5.1 — 2026-12-14
 

@@ -3106,25 +3106,28 @@ class TestIcaclsFullPath20261217(unittest.TestCase):
 
     def test_an_engine_is_never_the_one_of_the_current_folder(self):
         """Windows: shutil.which looks in the current folder before PATH, so a podman.exe left in the folder from which a
-        run is started would be the engine `auto` tries first. Every system (os.name and shutil.which replaced); on
-        Windows the real shutil.which too."""
+        run is started would be the engine `auto` tries first (then docker.exe, then bwrap.exe: the probe of bwrap starts
+        it on any system; wasmtime.exe last). Every system (os.name and shutil.which replaced); on Windows the real
+        shutil.which too."""
         from unittest import mock
         from rigorous_levels import isolation
         with tempfile.TemporaryDirectory() as tmp:
             here, good = os.path.join(tmp, "here"), os.path.join(tmp, "good")
             for d in (here, good):
                 os.mkdir(d)
-                for e in ("podman", "docker", "wasmtime"):
+                for e in ("podman", "docker", "bwrap", "wasmtime"):
                     with open(os.path.join(d, e + ".exe"), "wb"):
                         pass
-            empty = os.path.join(tmp, "empty")                          # a full path without the engine
+            empty = os.path.join(tmp, "empty")                          # a full path without the engine:
+            for e in ("podman", "docker", "bwrap", "wasmtime"):         # a folder of that name is not one
+                os.makedirs(os.path.join(empty, e + ".exe"))
             self.assertEqual([isolation._rooted(p) for p in ("\\tools\\podman.exe", "/usr/bin/podman", "podman.exe", ".\\podman.exe", "")],
                              [True, True, False, False, False])
             old, which = os.getcwd(), isolation.shutil.which
             os.chdir(here)                                              # the planted ones are in the current folder
             try:
                 nt = mock.patch.object(isolation.os, "name", "nt")
-                for e in ("podman", "docker", "wasmtime"):
+                for e in ("podman", "docker", "bwrap", "wasmtime"):
                     real = os.path.join(good, e + ".exe")
                     for planted in (os.path.join(os.curdir, e + ".EXE"), e + ".EXE"):
                         isolation.shutil.which = lambda name, p=planted: p
@@ -3143,6 +3146,7 @@ class TestIcaclsFullPath20261217(unittest.TestCase):
                         mock.patch.object(isolation, "_trusted_exe", lambda name, exe: exe):
                     self.assertEqual(isolation._container_exe("podman"), os.path.join(good, "podman.exe"))   # the callers use it
                     self.assertEqual(isolation._container_exe("docker"), os.path.join(good, "docker.exe"))
+                    self.assertEqual(isolation._bwrap(), os.path.join(good, "bwrap.exe"))   # its probe starts it on any system
                     with mock.patch.dict(os.environ, {"RIGOROUS_LEVELS_PYTHON_WASM": ""}), \
                             self.assertRaisesRegex(isolation.SandboxMissing, "RIGOROUS_LEVELS_PYTHON_WASM"):
                         isolation._wasm_parts()                              # wasmtime found (in PATH): it stops at the next check
@@ -3153,7 +3157,7 @@ class TestIcaclsFullPath20261217(unittest.TestCase):
                 if os.name == "nt":                                         # the real shutil.which of this Python
                     if "NoDefaultCurrentDirectoryInExePath" not in os.environ:
                         self.assertFalse(isolation._rooted(shutil.which("podman")), shutil.which("podman"))   # it does answer the planted one
-                    for e in ("podman", "docker", "wasmtime"):
+                    for e in ("podman", "docker", "bwrap", "wasmtime"):
                         got = isolation._which(e)
                         self.assertTrue(got is None or (isolation._rooted(got) and not os.path.samefile(os.path.dirname(got), here)), got)
             finally:
