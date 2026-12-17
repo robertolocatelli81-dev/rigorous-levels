@@ -3,8 +3,34 @@
 All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2026-11-12 (GitHub release with attested wheel and sdist; on PyPI since 2026-11-14, the same files) and
 0.3.1 on 2026-11-22 (GitHub release with wheel and sdist; on PyPI since the same day, the same files). 0.1.0 and 0.2.0
 were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, the same files). 0.5.0 on 2026-12-10
-(GitHub release; on PyPI the same day, the same files). 0.5.1 is dated 2026-12-14, the day of its last changes; it is
-released when the tag `v0.5.1` has its GitHub release.
+(GitHub release; on PyPI the same day, the same files). 0.5.1 on 2026-12-14 (GitHub release; on PyPI). 0.5.2 is dated
+2026-12-17, the day of its last changes; it is released when the tag `v0.5.2` has its GitHub release.
+
+## 0.5.2 — 2026-12-17
+
+Security fix, Windows only: a program left in the folder from which a run is started could run outside the sandbox,
+as `icacls.exe` (the `appcontainer` engine) or as `podman.exe`, `docker.exe` or `wasmtime.exe` (any engine looked for).
+
+- To grant the AppContainer SID access to the files of a run, `isolation._icacls` ran `["icacls", ...]`. For a bare
+  name Windows looks in the folder of python.exe and in the current folder before System32, so a program named
+  `icacls.exe` left in the folder from which a run is started would have run instead, with the caller's rights and
+  outside the sandbox. Present since 0.3.0. icacls is now the one of the system directory, by its full path
+  (`_icacls_exe`, GetSystemDirectoryW; if that directory cannot be read the engine is refused as missing). Other
+  systems are not affected.
+- The engine executables were looked for with `shutil.which`, which on Windows looks in the current folder before
+  PATH (Python documentation of `shutil.which`), and on Windows the executable found is not checked for its owner: with
+  `engine="auto"`, the default, `podman` is the first one tried, so a `podman.exe` (or `docker.exe`, `wasmtime.exe`)
+  left in that folder would have been started, with the caller's rights and outside the sandbox. Present since 0.3.0.
+  Now `isolation._which`, the only place that looks for an engine: a result that is not a full path is set aside and
+  `<engine>.exe` is looked for only in the folders of PATH that are full paths; none there is "not found", as before.
+  Other systems are unchanged: there PATH is the caller's and the executable must be root-owned or listed in
+  `RIGOROUS_LEVELS_TRUSTED_ENGINES`.
+- `tests/test_multiport.py`, `TestIcaclsFullPath20261217`, on every system (the process, `GetSystemDirectoryW`,
+  `os.name` and `shutil.which` are replaced): the icacls command starts with what `_icacls_exe` returns and a refusing
+  icacls still raises; the path is the system directory + `icacls.exe` and a call that fails is SandboxMissing; an
+  engine in the current folder is never the one returned. On Windows also the real icacls path (an absolute path to an
+  existing file) and the real `shutil.which` with the three programs in the current folder. All four tests fail on
+  0.5.1.
 
 ## 0.5.1 — 2026-12-14
 

@@ -3053,5 +3053,113 @@ class TestWorkFolderClosed20261120(unittest.TestCase):
                     self.assertEqual(u.state, "OK", u)
 
 
+class TestIcaclsFullPath20261217(unittest.TestCase):
+    """appcontainer grants run icacls by its full path in the system directory, never by its bare name: for a bare name
+    Windows looks in the folder of python.exe and in the current folder before System32. Run on every system (the
+    process is replaced); on Windows the real path is checked too."""
+
+    def test_the_command_starts_with_the_system_icacls(self):
+        from unittest import mock
+        from rigorous_levels import isolation
+        seen = []
+        done = subprocess.CompletedProcess([], 0, b"", b"")
+        with mock.patch.object(isolation.subprocess, "run", lambda argv, **kw: seen.append(argv) or done), \
+                mock.patch.object(isolation, "_icacls_exe", return_value="SYS-icacls"):
+            isolation._icacls(os.getcwd(), "S-1-15-2-1", "RX")
+        self.assertEqual([a[0] for a in seen], ["SYS-icacls"])
+        refused = subprocess.CompletedProcess([], 5, b"", b"denied")
+        with mock.patch.object(isolation.subprocess, "run", lambda argv, **kw: refused), \
+                mock.patch.object(isolation, "_icacls_exe", return_value="SYS-icacls"), \
+                self.assertRaises(isolation.SandboxMissing):
+            isolation._icacls(os.getcwd(), "S-1-15-2-1", "RX")
+        if os.name == "nt":
+            self.assertTrue(os.path.isabs(isolation._icacls_exe()) and os.path.isfile(isolation._icacls_exe()))
+
+    def test_the_path_comes_from_the_system_directory(self):
+        """Every system (GetSystemDirectoryW replaced): the path is that directory + icacls.exe; a length of 0 (the call
+        failed) or one that does not fit the buffer is SandboxMissing, it never leaves the bare name `icacls.exe`."""
+        import ctypes
+        import types
+        from unittest import mock
+        from rigorous_levels import isolation
+        sysdir = "C:\\Windows\\System32"
+
+        def windll(n):
+            def get(buf, size):
+                self.assertEqual(size, len(buf))
+                if 0 < n < size:
+                    buf.value = sysdir
+                return n
+            return types.SimpleNamespace(kernel32=types.SimpleNamespace(GetSystemDirectoryW=get))
+        with mock.patch.object(ctypes, "windll", windll(len(sysdir)), create=True):
+            self.assertEqual(isolation._icacls_exe(), os.path.join(sysdir, "icacls.exe"))
+        for n in (0, 32768, 40000):
+            with mock.patch.object(ctypes, "windll", windll(n), create=True), self.assertRaises(isolation.SandboxMissing):
+                isolation._icacls_exe()
+
+    def test_engines_are_looked_for_in_one_place(self):
+        from rigorous_levels import isolation
+        root = pathlib.Path(isolation.__file__).parent
+        found = [(p.relative_to(root).as_posix(), n) for p in sorted(root.rglob("*.py"))
+                 for n, ln in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if "shutil.which(" in ln]
+        self.assertEqual([f for f, _ in found], ["isolation.py"], found)   # only inside _which
+
+    def test_an_engine_is_never_the_one_of_the_current_folder(self):
+        """Windows: shutil.which looks in the current folder before PATH, so a podman.exe left in the folder from which a
+        run is started would be the engine `auto` tries first. Every system (os.name and shutil.which replaced); on
+        Windows the real shutil.which too."""
+        from unittest import mock
+        from rigorous_levels import isolation
+        with tempfile.TemporaryDirectory() as tmp:
+            here, good = os.path.join(tmp, "here"), os.path.join(tmp, "good")
+            for d in (here, good):
+                os.mkdir(d)
+                for e in ("podman", "docker", "wasmtime"):
+                    with open(os.path.join(d, e + ".exe"), "wb"):
+                        pass
+            empty = os.path.join(tmp, "empty")                          # a full path without the engine
+            self.assertEqual([isolation._rooted(p) for p in ("\\tools\\podman.exe", "/usr/bin/podman", "podman.exe", ".\\podman.exe", "")],
+                             [True, True, False, False, False])
+            old, which = os.getcwd(), isolation.shutil.which
+            os.chdir(here)                                              # the planted ones are in the current folder
+            try:
+                nt = mock.patch.object(isolation.os, "name", "nt")
+                for e in ("podman", "docker", "wasmtime"):
+                    real = os.path.join(good, e + ".exe")
+                    for planted in (os.path.join(os.curdir, e + ".EXE"), e + ".EXE"):
+                        isolation.shutil.which = lambda name, p=planted: p
+                        with nt, mock.patch.dict(os.environ, {"PATH": os.pathsep.join(["", os.curdir, empty, good])}):
+                            self.assertEqual(isolation._which(e), real, planted)
+                        with nt, mock.patch.dict(os.environ, {"PATH": os.pathsep.join(["", os.curdir, empty])}):
+                            self.assertIsNone(isolation._which(e), planted)   # no folder with a full path: missing, never the planted one
+                        with mock.patch.object(isolation.os, "name", "posix"):
+                            self.assertEqual(isolation._which(e), planted)    # elsewhere PATH is the caller's, as before
+                    for full in (real, None):
+                        isolation.shutil.which = lambda name, p=full: p
+                        with nt:
+                            self.assertEqual(isolation._which(e), full)
+                isolation.shutil.which = lambda name: os.path.join(os.curdir, name + ".EXE")
+                with nt, mock.patch.dict(os.environ, {"PATH": good}), \
+                        mock.patch.object(isolation, "_trusted_exe", lambda name, exe: exe):
+                    self.assertEqual(isolation._container_exe("podman"), os.path.join(good, "podman.exe"))   # the callers use it
+                    self.assertEqual(isolation._container_exe("docker"), os.path.join(good, "docker.exe"))
+                    with mock.patch.dict(os.environ, {"RIGOROUS_LEVELS_PYTHON_WASM": ""}), \
+                            self.assertRaisesRegex(isolation.SandboxMissing, "RIGOROUS_LEVELS_PYTHON_WASM"):
+                        isolation._wasm_parts()                              # wasmtime found (in PATH): it stops at the next check
+                with nt, mock.patch.dict(os.environ, {"PATH": os.curdir}), \
+                        self.assertRaisesRegex(isolation.SandboxMissing, "wasmtime not found"):
+                    isolation._wasm_parts()
+                isolation.shutil.which = which
+                if os.name == "nt":                                         # the real shutil.which of this Python
+                    if "NoDefaultCurrentDirectoryInExePath" not in os.environ:
+                        self.assertFalse(isolation._rooted(shutil.which("podman")), shutil.which("podman"))   # it does answer the planted one
+                    for e in ("podman", "docker", "wasmtime"):
+                        got = isolation._which(e)
+                        self.assertTrue(got is None or (isolation._rooted(got) and not os.path.samefile(os.path.dirname(got), here)), got)
+            finally:
+                isolation.shutil.which = which
+                os.chdir(old)                                           # Windows cannot remove the current folder
+
+
 if __name__ == "__main__":
     unittest.main()

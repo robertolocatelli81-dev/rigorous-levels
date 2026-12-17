@@ -316,6 +316,25 @@ def _vouched_paths() -> List[str]:
 _VOUCHED: Dict[str, str] = {}      # engine name -> real path of a user-owned binary accepted by RIGOROUS_LEVELS_TRUSTED_ENGINES
 
 
+def _rooted(path: str) -> bool:
+    return os.path.isabs(path) or path[:1] in ("\\", "/")
+
+
+def _which(name: str) -> Optional[str]:
+    """The engine executable from PATH, or None. On Windows `shutil.which` looks in the current folder before PATH
+    (documentation of shutil.which; NoDefaultCurrentDirectoryInExePath turns it off from Python 3.12), so a podman.exe,
+    docker.exe or wasmtime.exe left in the folder from which a run is started would be the engine, outside any sandbox.
+    A result that is not a full path is set aside, and <name>.exe is then looked for only in the folders of PATH that
+    are full paths."""
+    exe = shutil.which(name)
+    if exe is None or os.name != "nt" or _rooted(exe):
+        return exe
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        if _rooted(d) and os.path.isfile(os.path.join(d, name + ".exe")):
+            return os.path.join(d, name + ".exe")
+    return None
+
+
 def _trusted_exe(name: str, exe: str) -> str:
     """The REAL path of the engine executable, which must not be replaceable by this user: on POSIX a regular file
     owned by root, not writable by group or others, in folders (from / down) owned by root and not writable by group
@@ -351,7 +370,7 @@ def _trusted_exe(name: str, exe: str) -> str:
 
 
 def _bwrap() -> str:
-    b = shutil.which("bwrap")
+    b = _which("bwrap")
     if b is None:
         raise SandboxMissing("bwrap (bubblewrap) not found: no execution of external code (fail-closed)")
     return _trusted_exe("bwrap", b)
@@ -447,7 +466,7 @@ def default_image() -> str:
 
 
 def _container_exe(engine: str) -> str:
-    exe = shutil.which(engine)
+    exe = _which(engine)
     if exe is None:
         raise SandboxMissing(f"{engine} not found: no execution of external code (fail-closed)")
     return _trusted_exe(engine, exe)
@@ -558,7 +577,7 @@ def _run_container(engine: str, image: str, work: str, out_path: str, seconds: i
 
 # ── sandbox-exec (macOS) ──────────────────────────────────────────────────────────────────────────────────────────
 def _sandbox_exec() -> str:
-    exe = shutil.which("sandbox-exec")
+    exe = _which("sandbox-exec")
     if exe is None or sys.platform != "darwin":
         raise SandboxMissing("sandbox-exec not found (macOS only): no execution of external code (fail-closed)")
     return _trusted_exe("sandbox-exec", exe)
@@ -689,11 +708,22 @@ def _appcontainer_sid(ctypes, wintypes, name: str):
     return sid, s.value
 
 
+def _icacls_exe() -> str:
+    """icacls.exe of the Windows system directory, by its full path: for a bare name Windows looks in the folder of
+    python.exe and in the current folder before System32, so a program named icacls.exe left there would run."""
+    import ctypes
+    buf = ctypes.create_unicode_buffer(32768)
+    n = ctypes.windll.kernel32.GetSystemDirectoryW(buf, len(buf))
+    if not 0 < n < len(buf):
+        raise SandboxMissing("appcontainer: the Windows system directory could not be read")
+    return os.path.join(buf.value, "icacls.exe")
+
+
 def _icacls(path: str, sid_str: str, rights: str) -> None:
     """Grants `rights` (RX or M) on `path` to the AppContainer SID with inheritance: an AppContainer process reads
     only what is granted to its SID (or to ALL APPLICATION PACKAGES)."""
     flags = "(OI)(CI)" if os.path.isdir(path) else ""
-    r = subprocess.run(["icacls", path, "/grant", f"*{sid_str}:{flags}{rights}", "/Q"], capture_output=True,
+    r = subprocess.run([_icacls_exe(), path, "/grant", f"*{sid_str}:{flags}{rights}", "/Q"], capture_output=True,
                        timeout=600, env=_client_env())
     if r.returncode != 0:
         raise SandboxMissing(f"appcontainer: icacls on {path!r} failed: {r.stderr.decode('utf-8', 'replace')[-200:]}")
@@ -927,7 +957,7 @@ def _run_appcontainer(work: str, out_path: str, seconds: int, mem_mib: int, site
 # ── WebAssembly (wasmtime + CPython for WASI) ─────────────────────────────────────────────────────────────────────
 def _wasm_parts() -> Tuple[str, str]:
     """(wasmtime executable, folder with python.wasm and lib/) from PATH and RIGOROUS_LEVELS_PYTHON_WASM: never downloaded."""
-    exe = shutil.which("wasmtime")
+    exe = _which("wasmtime")
     if exe is None:
         raise SandboxMissing("wasmtime not found: no execution of external code (fail-closed)")
     exe = _trusted_exe("wasmtime", exe)
