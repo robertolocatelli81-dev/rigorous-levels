@@ -15,7 +15,7 @@ this format.
 ## 2. The object
 
 A JSON object with exactly these members (any other member, a missing one, a duplicate key, NaN or Infinity, more
-than 2 MiB or 32 levels of nesting: refused):
+than 2 MiB or 32 levels of nesting: refused; the command line reads regular files only, a FIFO or a device is refused):
 
 | member | value |
 |---|---|
@@ -25,7 +25,7 @@ than 2 MiB or 32 levels of nesting: refused):
 | `signed_at` | `YYYY-MM-DDTHH:MM:SSZ`, a date that exists, UTC; declared by the signer |
 | `record` | a record that passes `record.read_record` (closed form, no computation) |
 | `record_sha384` | SHA-384 of the canonical form (§3) of `record`, 96 lowercase hex digits; it must match |
-| `signatures` | a list with one entry for each algorithm of `suite`, in the same order: `{"alg", "public_key", "key_id", "signature"}` exactly, `alg` = that algorithm, `public_key` and `signature` lowercase hex of the exact length (Ed25519: 32 and 64 bytes, RFC 8032; ML-DSA-65: 1952 and 3309 bytes, FIPS 204 Table 2), `key_id` = SHA-256 of the public key bytes, lowercase hex, and it must match |
+| `signatures` | a list with one entry for each algorithm of `suite`, in the same order: `{"alg", "public_key", "key_id", "signature"}` exactly, `alg` = that algorithm, `public_key` and `signature` lowercase hex of the exact length (Ed25519: 32 and 64 bytes, RFC 8032; ML-DSA-65: 1952 and 3309 bytes, FIPS 204 Table 2), `key_id` = SHA-256 of the public key bytes, lowercase hex, and it must match; an Ed25519 public key that encodes a point of small order ([8]A = identity) is refused, because with it a fixed signature verifies for every message |
 
 SHA-384 for `record_sha384` because the identifier of something that must hold over 20 years is taken at 384 bits or
 more (ETSI TS 119 312 V2.1.1, 2026-06, clause 5.2.2).

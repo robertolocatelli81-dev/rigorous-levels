@@ -24,14 +24,14 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from rigorous_levels import _ed25519, _mldsa_verify
 from rigorous_levels._nucleo.canonical import canonical_json_sorted_ascii
 from rigorous_levels._nucleo.registry import DEFAULT as REGISTRY, DISALLOWED
-from rigorous_levels.record import CHECK_SECONDS, MAX_BYTES, RecordRefused, check_record, loads, read_record
+from rigorous_levels.record import (CHECK_SECONDS, MAX_BYTES, RecordRefused, _read_file, check_record, loads,
+                                    read_record)
 
 FORMAT = "rigorous-levels-receipt/1"
 DOMAIN = (FORMAT + "\n").encode("ascii")
 SUITES = (("Ed25519", "ML-DSA-65"), ("ML-DSA-65",), ("Ed25519",))
-DEFAULT_SUITE = SUITES[0]
 SIZES = {"Ed25519": (32, 64), "ML-DSA-65": (1952, 3309)}       # public key, signature bytes (RFC 8032; FIPS 204 Table 2)
-MAX_RECEIPT = MAX_BYTES + (64 << 10)
+MAX_RECEIPT = 2 << 20                    # docs/RECEIPT.md §2: more than 2 MiB is refused
 _MEMBERS = {"format", "registry", "suite", "signed_at", "record", "record_sha384", "signatures"}
 _SIG_MEMBERS = {"alg", "public_key", "key_id", "signature"}
 _TS = re.compile(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
@@ -103,6 +103,8 @@ def read_receipt(rec) -> None:
         if s["alg"] != alg:
             raise ReceiptRefused(f"{where}.alg: expected {alg}, the algorithm of the suite at this place")
         pk = _hex(s["public_key"], SIZES[alg][0], f"{where}.public_key")
+        if alg == "Ed25519" and _ed25519.small_order(pk):
+            raise ReceiptRefused(f"{where}.public_key: a point of small order (a fixed signature fits every message)")
         _hex(s["signature"], SIZES[alg][1], f"{where}.signature")
         if not isinstance(s["key_id"], str) or not _HEX64.match(s["key_id"]):
             raise ReceiptRefused(f"{where}.key_id: expected 64 lowercase hex digits")
@@ -242,11 +244,11 @@ def sign_receipt(record, seeds: Dict[str, bytes], signed_at: Optional[str] = Non
 
 # ── command line ────────────────────────────────────────────────────────────
 def _read(path: str, limit: int) -> bytes:
-    with open(path, "rb") as f:
-        data = f.read(limit + 1)
-    if len(data) > limit:
-        raise ReceiptRefused(f"{path}: over {limit} bytes")
-    return data
+    """record._read_file: a regular file of at most `limit` bytes (a FIFO, a device or a folder refused)."""
+    try:
+        return _read_file(path, limit)
+    except RecordRefused as e:
+        raise ReceiptRefused(str(e)) from None
 
 
 def read_seed(path: str) -> bytes:
@@ -266,7 +268,12 @@ def keygen(alg: str, folder: str) -> Tuple[str, str]:
     seed = secrets.token_bytes(32)
     kid = hashlib.sha256(_raw_public(_private(alg, seed))).hexdigest()
     fd, path = create_private(folder, "rl-%s-" % alg.lower(), ".seed")
-    with os.fdopen(fd, "wb") as f:
+    try:
+        f = os.fdopen(fd, "wb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with f:
         f.write(seed.hex().encode("ascii") + b"\n")
     return path, kid
 

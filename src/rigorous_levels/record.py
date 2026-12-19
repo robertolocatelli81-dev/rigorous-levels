@@ -40,6 +40,7 @@ import json
 import math
 import os
 import re
+import stat
 import sys
 import time
 from decimal import Decimal
@@ -522,8 +523,21 @@ def read_ledger(data: bytes) -> List[Dict]:
 
 # ── command line ────────────────────────────────────────────────────────────
 def _read_file(path: str, limit: int) -> bytes:
-    with open(path, "rb") as f:
-        data = f.read(limit + 1)
+    """A regular file of at most `limit` bytes; a FIFO, a device or a folder is refused (a FIFO without a writer
+    blocked open() for ever, NEMESIS 2026-12-19)."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise RecordRefused(f"{path}: not a regular file")
+        f = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with f:                                   # read at most one byte past what fstat says (no 64 MiB reserved)
+        data = f.read(min(st.st_size, limit) + 1)
+    if len(data) > st.st_size:                # it grew after fstat: what was read may be a part of it
+        raise RecordRefused(f"{path}: changed while being read")
     if len(data) > limit:
         raise RecordRefused(f"{path}: over {limit} bytes")
     return data

@@ -9,6 +9,7 @@ tests/data/receipt_v1_*.json were written on 2026-12-19 by sign_receipt with the
 (Ed25519) and bytes(range(1, 33)) (ML-DSA-65), signed_at 2026-12-19T00:00:00Z, over a record of guaranteed_levels
 (E_C 0.3, E_J 15, n_g 0.25, 3 levels)."""
 import copy
+import hashlib
 import importlib.util
 import io
 import json
@@ -469,6 +470,183 @@ class TestCommandLine(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertEqual(p.returncode, 1, p.stderr)
         self.assertIn("disallowed", p.stdout)
+
+
+# the 8 points of small order of edwards25519 (encodings with x >= 0 and their negatives where they differ)
+TORSION = ("01" + "00" * 31, "ec" + "ff" * 30 + "7f", "00" * 31 + "80", "00" * 32,
+           "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+           "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+           "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+           "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85")
+
+
+def _encode(pt):
+    x, y, z, _ = pt
+    zi = pow(z, _ed25519.P - 2, _ed25519.P)
+    x, y = x * zi % _ed25519.P, y * zi % _ed25519.P
+    return (y | ((x & 1) << 255)).to_bytes(32, "little")
+
+
+class TestNemesis20261219(unittest.TestCase):
+    """NEMESIS 2026-12-19: a key of small order signs every message; a FIFO blocked the command line."""
+
+    def test_identity_key_forges_nothing(self):
+        rec = fixture("ed25519")
+        a, s = bytes.fromhex(TORSION[0]), 987654321           # no secret key: R = [s]B fits every message under A = 0
+        sig = _encode(_ed25519._mul(s, _ed25519.G)) + s.to_bytes(32, "little")
+        self.assertTrue(_ed25519.verify(a, b"any message", sig))          # RFC 8032 accepts it: the receipt must not
+        rec["signatures"][0].update(public_key=a.hex(), key_id=hashlib.sha256(a).hexdigest(), signature=sig.hex())
+        with self.assertRaisesRegex(R.ReceiptRefused, r"^signatures\[0\]\.public_key: a point of small order"):
+            R.verify_receipt(rec, year=2026)
+
+    def test_every_point_of_small_order(self):
+        decoded = 0
+        for h in TORSION:
+            a = bytes.fromhex(h)
+            if _ed25519._decompress(a) is None:
+                self.assertFalse(_ed25519.small_order(a), h)
+                continue
+            decoded += 1
+            self.assertTrue(_ed25519.small_order(a), h)
+            rec = fixture("ed25519")
+            rec["signatures"][0].update(public_key=h, key_id=hashlib.sha256(a).hexdigest())
+            with self.assertRaisesRegex(R.ReceiptRefused, "small order"):
+                R.verify_receipt(rec, year=2026)
+        self.assertGreaterEqual(decoded, 6)
+        rng = random.Random(20261219)
+        for _ in range(20):                                    # points of large order are not refused
+            p = _ed25519._mul(rng.randrange(1, _ed25519.L), _ed25519.G)
+            self.assertFalse(_ed25519.small_order(_encode(p)))
+        self.assertFalse(_ed25519.small_order(b"\x00" * 31))
+        self.assertFalse(_ed25519.small_order("01" + "00" * 31))
+        for name in ("ed25519", "hybrid"):
+            self.assertEqual(R.verify_receipt(fixture(name), year=2026)["verdict"], R.VALID)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFO on this system (Windows named pipes: not covered here)")
+    def test_fifo_and_devices_refused_at_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            fifo = os.path.join(d, "fifo")
+            os.mkfifo(fifo)
+            env = dict(os.environ, PYTHONPATH=os.pathsep.join([os.path.dirname(os.path.dirname(R.__file__))]
+                                                              + [x for x in [os.environ.get("PYTHONPATH")] if x]))
+            for args in (["-m", "rigorous_levels.receipt", "verify", fifo],
+                         ["-m", "rigorous_levels.receipt", "sign", fifo, "--key", "Ed25519=" + fifo],
+                         ["-m", "rigorous_levels.record", "check", fifo]):
+                p = subprocess.run([sys.executable, "-B"] + args, capture_output=True, text=True, timeout=60, env=env)
+                self.assertEqual(p.returncode, 2, (args, p.stdout, p.stderr))
+                self.assertIn("not a regular file", p.stderr, args)
+            for bad in (d, os.devnull):
+                with self.assertRaisesRegex(R.ReceiptRefused, "not a regular file"):
+                    R._read(bad, 10)
+
+    def test_a_file_that_grows_while_read_is_refused(self):
+        real = os.fstat
+
+        def smaller(fd):
+            st = list(real(fd))
+            st[6] -= 5                                         # st_size: the file grew by 5 bytes after fstat
+            return os.stat_result(st)
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "f")
+            with open(p, "wb") as f:
+                f.write(b"x" * 20)
+            self.assertEqual(R._read(p, 20), b"x" * 20)
+            with unittest.mock.patch.object(os, "fstat", smaller), \
+                    self.assertRaisesRegex(R.ReceiptRefused, "changed while being read"):
+                R._read(p, 100)
+
+    def test_keygen_closes_its_descriptor_when_fdopen_fails(self):
+        from rigorous_levels._nucleo import files
+        got = []
+        real = files.create_private
+
+        def spy(*a, **k):
+            fd, path = real(*a, **k)
+            got.append(fd)
+            return fd, path
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(files, "create_private", spy), \
+                unittest.mock.patch.object(R, "_private", lambda alg, seed: None), \
+                unittest.mock.patch.object(R, "_raw_public", lambda key: b"\x00" * 32), \
+                unittest.mock.patch.object(R.os, "fdopen", side_effect=OSError("no wrapper")):
+            with self.assertRaises(OSError):
+                R.keygen("Ed25519", d)
+        self.assertEqual(len(got), 1)
+        with self.assertRaises(OSError):
+            os.fstat(got[0])                                   # closed: EBADF
+
+class TestNemesisSurvivors20261219(unittest.TestCase):
+    """Tests for the mutants that ~/mutanti_diff.py left alive on 9d63c51 (NEMESIS 2026-12-19)."""
+
+    def test_ed25519_lengths_and_types_of_the_answer(self):
+        k = bytes.fromhex(fixture("ed25519")["signatures"][0]["public_key"])
+        self.assertIs(_ed25519.verify(k[:31], b"", b"\x00" * 64), False)        # False, not None
+        self.assertIs(_ed25519.verify(k, b"", b"\x00" * 63), False)
+        if CRYPTO:
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+            key = Ed25519PrivateKey.from_private_bytes(SEED_ED)
+            pub = key.public_key().public_bytes_raw()
+            for i in range(4000):                               # a signature whose last byte is 0: cut, it must fail
+                m = i.to_bytes(4, "little")
+                sig = key.sign(m)
+                if sig[-1] == 0:
+                    self.assertTrue(_ed25519.verify(pub, m, sig))
+                    self.assertIs(_ed25519.verify(pub, m, sig[:63]), False)
+                    break
+            else:
+                self.fail("no signature ending in 0 among 4000")
+
+    def test_ed25519_negative_zero_is_not_a_point(self):
+        for y in (1, _ed25519.P - 1):                            # x = 0 with the sign bit: refused (RFC 8032 5.1.3)
+            self.assertIsNone(_ed25519._decompress((y | (1 << 255)).to_bytes(32, "little")))
+            self.assertIsNotNone(_ed25519._decompress(y.to_bytes(32, "little")))
+
+    def test_ed25519_a_point_is_not_its_negative(self):
+        g, minus_g = _ed25519.G, ((-_ed25519.G[0]) % _ed25519.P, _ed25519.G[1], 1, (-_ed25519.G[3]) % _ed25519.P)
+        self.assertTrue(_ed25519._eq(g, g))
+        self.assertFalse(_ed25519._eq(g, minus_g))               # same y, other x
+        q = (_ed25519.G[0], (-_ed25519.G[1]) % _ed25519.P, 1, 0)
+        self.assertFalse(_ed25519._eq(g, q))                     # same x, other y
+
+    def test_reason_names_the_length(self):
+        rec = fixture("ed25519")
+        rec["signatures"][0]["public_key"] = rec["signatures"][0]["public_key"][:-2]
+        with self.assertRaisesRegex(R.ReceiptRefused, r"public_key: expected 64 lowercase hex digits"):
+            R.verify_receipt(rec, year=2026)
+
+    def test_sign_refuses_a_bad_record_before_anything_else(self):
+        with self.assertRaisesRegex(R.ReceiptRefused, r"^record: "):
+            R.sign_receipt({"not": "a record"}, {})
+
+    def test_command_line_refusals(self):
+        run = TestCommandLine.run_main
+        code, _, _ = run(self)
+        self.assertEqual(code, 2)                                # no subcommand: argparse, not a traceback
+        with tempfile.TemporaryDirectory() as d:
+            rec = os.path.join(d, "r.json")
+            with open(rec, "wb") as f:
+                f.write(b"{not json")
+            code, _, _ = run(self, "sign", rec)                  # --key is required
+            self.assertEqual(code, 2)
+            seed = os.path.join(d, "s")
+            with open(seed, "wb") as f:
+                f.write(SEED_ED.hex().encode() + b"\n")
+            code, out, err = run(self, "sign", rec, "--key", "Ed25519=" + seed)
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("refused: record: ", err)
+
+    def test_receipt_file_limit_is_two_mib(self):
+        body = json.dumps(fixture("hybrid")).encode()
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "r.json")
+            for size, ok in ((2 << 20, True), ((2 << 20) + 1, False)):
+                with open(p, "wb") as f:
+                    f.write(body + b" " * (size - len(body)))
+                code, _, err = TestCommandLine.run_main(self, "verify", p, "--year", "2026")
+                if ok:
+                    self.assertEqual(code, 0, err)
+                else:
+                    self.assertEqual(code, 2)
+                    self.assertIn(f"over {2 << 20} bytes", err)
 
 
 if __name__ == "__main__":
