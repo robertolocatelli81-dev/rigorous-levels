@@ -128,5 +128,15 @@ class TestPredicted(unittest.TestCase):
         self.assertTrue(a <= g < b and b - a <= t)
 
 
+class TestPredictedCellStopsLikeTheBisection(unittest.TestCase):
+    """NEMESIS 2026-12-19: the walk stops when the cell is exactly as wide as the target, as the bisection does
+    (`b - a > target`); one halving more would give other ends than the default (mutant `>=` was alive)."""
+
+    def test_width_equal_to_the_target(self):
+        conta = lambda x: 1 if x > Fraction(3, 5) else 0         # noqa: E731  one eigenvalue, at 0.6
+        cell = IG._predicted_cell(Fraction(1, 2), 0, Fraction(1, 2), Fraction(1, 4), conta)
+        self.assertEqual(cell, (Fraction(1, 2), Fraction(3, 4)))
+
+
 if __name__ == "__main__":
     unittest.main()
