@@ -50,8 +50,8 @@ does not fit.
    `_mldsa_verify.py`, FIPS 204 Algorithm 3). When `cryptography` is installed and has the algorithm, it is asked too;
    the signature counts as valid only if every verifier asked says so (a disagreement is named in the reasons and
    makes the receipt INVALID: never an exception, never a vote).
-3. Every algorithm of the suite must verify (NIST IR 8547, October 2026, section 3.2.2: a hybrid holds while one of
-   its parts holds, and forging it means forging all of them).
+3. Every algorithm of the suite must verify (NIST IR 8547, October 2026, section 3.2.2: "the verification of the
+   dual signature requires all of the component signatures to be successfully verified").
 4. Keys: with trusted key ids given (`--trust`), every key of the receipt must be one of them, else INVALID; without
    them the result says `pinned: false` (the signature is valid for the key the receipt carries, whoever that is).
 5. Calendar: the suite is judged at the year of the verification (default: the current UTC year; `--year`) with the

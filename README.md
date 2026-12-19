@@ -299,6 +299,10 @@ The 9 cases are wide-range ones (E_J/E_C from 9.7·10³ to 8.9·10⁵) where ncu
 help (mpmath at 30 digits and Arb's rigorous enclosures of the 61×61 matrix are wrong there too), and Arb's enclosures
 exclude the truth in 71 of 240 levels while being proven for the matrix they were given. Still faster than ours:
 scqubits by 78× against "predicted" and 214× against "bisect" on this set.
+Given a cut large enough, the others are right: at ncut 300 scqubits 5.0 is within 5.4e-9 GHz of the truth on all 9
+cases, whose smallest cut within 1e-6 GHz is 40 to 120 (measured on 2026-12-19, steps of 5); the same truth comes out
+of a harmonic-oscillator basis, with no charge basis at all, within 5e-9 GHz. The difference is that there the cut is
+the user's choice and nothing checks it; here it is part of the proof.
 
 ## Measurements
 
