@@ -79,6 +79,14 @@ guaranteed_levels, ...`; the Italian names of 0.2.0 are deprecated aliases that 
    The records go into a hash-chained ledger that [pq-scitt](https://github.com/robertolocatelli81-dev/pq-scitt)
    verifies and exports as SCITT Transparent Statements signed with ML-DSA-65: the signature says who logged a
    record, the recomputation says that its intervals hold.
+   **A signed receipt of a record** (`rigorous_levels.receipt`, prototype of 2026-12-19, not released; the rule is
+   `docs/RECEIPT.md`): the record signed with Ed25519 and ML-DSA-65 together (or one of them), the suite and both key
+   ids under every signature, SHA-384 of the record as its identifier, the closed list of algorithms and their NIST
+   IR 8547 dates named by version (`omega-registry/1`). `python -m rigorous_levels.receipt verify` checks it offline
+   with the standard library alone (Ed25519 of RFC 8032 and ML-DSA of FIPS 204 written in Python; `cryptography`,
+   when installed, is asked too and must agree), judges the suite at the year of the verification (Ed25519 alone:
+   deprecated after 2030, refused after 2035; with ML-DSA-65: no end year) and, with `--recompute`, recomputes the
+   record. Signing (`keygen`, `sign`) needs `cryptography` (`pip install ".[receipt]"`).
    **Matrix elements** (`guaranteed_matrix_element`): ⟨v_i|n|v_j⟩, ⟨v_i|cos mφ|v_j⟩, ⟨v_i|sin mφ|v_j⟩ between the
    eigenvectors, with the eigenvector error bounded by the exact residual over the gap of the guaranteed levels.
 2. **A float solver with a declared error** (`rotor_spectrum.spectrum`) and **the scqubits convergence warning**
@@ -136,6 +144,10 @@ max(|a|, 1) for Mathieu; absolute 1e-10 GHz for the fluxonium); `WIDE` means val
   times above the measured noise on converged pairs, declared.
 - It is not faster than the float tools: a guaranteed transmon point costs 0.25 s median on the wide-range set; a
   Mathieu value 0.50 ms median (scipy: 3.3 µs); a fluxonium device 0.34–6.0 s (scqubits: milliseconds); the multiport costs seconds per run.
+  The prototype of 2026-12-19 narrows it, not closes it (`bench/speed_20261219.py`, 120 seeded transmons, Python
+  3.14): `_round_dyadic` without a Fraction per step gives the results of 0.5.2 in 120 of 120, median 0.141 s against
+  0.163 s, total 70.4 s against 76.2 s; the opt-in `method="predicted"` gives the same ends and `prec` in 120 of 120,
+  median 0.065 s, but the same total (71.0 s): the slowest cases spend their time outside the bisection.
 - It is not an external validator. Nothing here is an accredited or
   third-party certification: "guaranteed" means "follows from the proof in `docs/PROOF.md`", nothing more.
 
@@ -264,6 +276,29 @@ Every row is a measurement of 2026-11-10/11 on this tree (details and dates in "
 
 Where the other tool is better it is written: scipy and scqubits are 37–340× faster on these inputs; they give no
 bound. The timings are medians of 5 runs on the author's machine (`bench/compare_tools.py` prints the platform).
+
+**Prototype of 2026-12-19, measured on that day** (`bench/competitors_20261219.py`, Python 3.12.15, numpy 2.5.5, one
+BLAS thread, on a machine shared with other work, load up to 8.4: the times are for the ratios). 40 transmons, 6 levels each (20 of the
+device regime, 20 of the wide range, the generators of `bench/readme_numbers.py`), the same H given to every solver at
+the charge cut a user would pick (ncut 30); truth = mpmath at 50 digits on a larger basis, itself checked inside our
+intervals; positive controls: numpy at ncut 3 wrong in 40 of 40 cases, a truth moved by 1e-9 outside our intervals in
+40 of 40.
+
+| solver (version) | levels off the truth by more than 1e-6 GHz | an enclosure? | truth inside it | median time per case |
+|---|---|---|---|---|
+| `guaranteed_levels`, method "bisect" (default) | 0 of 240 | yes, of the operator (truncation included) | 240 of 240, width ≤ 1.6e-13 GHz | 137 ms |
+| `guaranteed_levels`, method "predicted" (opt-in) | 0 of 240 | yes, the same ends in 40 of 40 cases | 240 of 240 | 50 ms |
+| `spectrum` (our float solver, declared error) | 0 of 240 | no; error within the declared one in 240 of 240 | — | 5.8 ms |
+| scqubits `Transmon` (5.0) | 50 of 240 (9 cases), no warning | no | — | 0.64 ms |
+| QuTiP `Qobj.eigenenergies` (5.4.0) | 50 of 240 (9 cases) | no | — | 0.80 ms |
+| numpy `eigvalsh` (2.5.5) | 50 of 240 (9 cases) | no | — | 0.36 ms |
+| mpmath `eigsy`, 30 digits (1.4.1) | 50 of 240 (9 cases) | no | — | 594 ms |
+| python-flint `acb_mat.eig`, "rump" (0.9.0) | 50 of 240 (9 cases) | yes, of the truncated matrix only | 169 of 240 | 1.04 s |
+
+The 9 cases are wide-range ones (E_J/E_C from 9.7·10³ to 8.9·10⁵) where ncut 30 truncates the operator: precision does not
+help (mpmath at 30 digits and Arb's rigorous enclosures of the 61×61 matrix are wrong there too), and Arb's enclosures
+exclude the truth in 71 of 240 levels while being proven for the matrix they were given. Still faster than ours:
+scqubits by 78× against "predicted" and 214× against "bisect" on this set.
 
 ## Measurements
 

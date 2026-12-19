@@ -243,7 +243,27 @@ def _first_order_shift(diag_su, diag_giu, bande, k: int) -> float:
     return best
 
 
-def _enclose(flint, diag, bande, k: int, target: Fraction, prec: int, deadline):
+def _predicted_cell(g: Fraction, j: int, delta0: Fraction, target: Fraction, conta):
+    """METHOD "predicted": the cell the bisection below would reach, walked with the float estimate g in place of
+    the counts, then proven by 4 counts (both ends of the first bracket and of the final cell). None when a count
+    disagrees with the walk or is uncertain: the caller then bisects with counts. A proven cell [a, b) holds λ_j, and
+    every cell above it on the walk holds it too, so when the bisection meets no uncertain count it takes the same
+    cells: the ends are the same (measured in bench/speed_20261219.py; `prec` may be lower, fewer points counted)."""
+    a, b = g - delta0, g + delta0
+    if not 0 <= conta(a) <= j or conta(b) < j + 1:
+        return None
+    while b - a > target:
+        m = _halve(a, b)
+        if g >= m:                        # predicted count(m) ≤ j, i.e. λ_j ≥ m
+            a = m
+        else:
+            b = m
+    if not 0 <= conta(a) <= j or conta(b) < j + 1:
+        return None
+    return a, b
+
+
+def _enclose(flint, diag, bande, k: int, target: Fraction, prec: int, deadline, method: str = "bisect"):
     """For j < k, exact (a_j, b_j) with #eigenvalues<a_j ≤ j and #eigenvalues<b_j ≥ j+1, hence a_j ≤ λ_j < b_j."""
     cache: Dict[int, tuple] = {}
     norma = max(abs(float(d)) for d in diag) + 2 * math.fsum(abs(float(b)) for b in bande.values())
@@ -260,6 +280,14 @@ def _enclose(flint, diag, bande, k: int, target: Fraction, prec: int, deadline):
 
     for j in range(k):
         g = Fraction(float(stime[j]))
+        if method == "predicted":
+            pmax_before = pmax
+            cell = _predicted_cell(g, j, delta0, target, conta)
+            if cell is not None:
+                low.append(cell[0])
+                high.append(cell[1])
+                continue
+            pmax = pmax_before                # the counts of a failed walk prove nothing kept
         d = delta0
         a = g - d
         while True:
@@ -301,10 +329,15 @@ def _halve(a: Fraction, b: Fraction) -> Fraction:
 def _round_dyadic(m: Fraction, a: Fraction, b: Fraction) -> Fraction:
     """A short dyadic near m inside (a, b): keeps the conversions to Arb exact."""
     larg = b - a
-    e = 0
-    while Fraction(1, 2 ** e) > larg / 8:
+    if larg <= 0:                         # 0.5.2 looped for ever here; no caller reaches it (b > a in every bisection)
+        raise ValueError("_round_dyadic: an empty interval")
+    # the smallest e >= 0 with 2^-e <= larg/8, i.e. num·2^e >= 8·den; computed from the bit lengths, then
+    # stepped as before (0.5.2 stepped from e = 0 with a Fraction per step: 0.7 ms a call, a third of a transmon point)
+    num, den8 = larg.numerator, 8 * larg.denominator
+    e = max(0, den8.bit_length() - num.bit_length() - 1)
+    while num << e < den8:
         e += 1
-    q = Fraction(math.floor(m * 2 ** e), 2 ** e)
+    q = Fraction(m.numerator * 2 ** e // m.denominator, 2 ** e)
     return q if a < q < b else m
 
 
@@ -351,22 +384,32 @@ def _refuse_overflow(fn):
     return wrapper
 
 
+METHODS = ("bisect", "predicted")
+
+
 @_refuse_overflow
 def guaranteed_levels(r, k: int = 6, width: float = 1e-12, *, deadline: Optional[float] = None,
-                      N_initial: Optional[int] = None, N_limit: int = N_LIMIT, prec: int = PREC_MIN) -> Intervals:
+                      N_initial: Optional[int] = None, N_limit: int = N_LIMIT, prec: int = PREC_MIN,
+                      method: str = "bisect") -> Intervals:
     """First k levels of H as guaranteed intervals. `width` is the target width (GHz, or the unit of E_C);
-    `deadline` is a time in seconds after which DeadlineExceeded is raised (cooperative check)."""
+    `deadline` is a time in seconds after which DeadlineExceeded is raised (cooperative check). `method`
+    "predicted" (opt-in, 2026-12-19) walks the bisection with the float estimates and proves only its ends: the
+    same guarantee and, when the bisection meets no uncertain count, the same ends, with fewer counts; `prec` may be
+    lower than with "bisect" (the default, whose results records compare)."""
     tok = _ESTIMATE_DEADLINE.set(time.perf_counter() + float(deadline)
                                  if isinstance(deadline, (int, float)) and not isinstance(deadline, bool)
                                  and _finite(deadline) and deadline >= 0 else None)
     try:
-        return _guaranteed_levels(r, k, width, deadline=deadline, N_initial=N_initial, N_limit=N_limit, prec=prec)
+        return _guaranteed_levels(r, k, width, deadline=deadline, N_initial=N_initial, N_limit=N_limit, prec=prec,
+                                  method=method)
     finally:
         _ESTIMATE_DEADLINE.reset(tok)
 
 
-def _guaranteed_levels(r, k, width, *, deadline, N_initial, N_limit, prec) -> Intervals:
+def _guaranteed_levels(r, k, width, *, deadline, N_initial, N_limit, prec, method="bisect") -> Intervals:
     check_domain(r, k)
+    if not isinstance(method, str) or method not in METHODS:
+        raise OutOfDomain(f"method: expected one of {METHODS}")
     if isinstance(width, bool) or not isinstance(width, (int, float)) or not _finite(width) or width <= 0:
         raise OutOfDomain("width must be a finite number > 0")
     for name, v, minimo in (("N_initial", N_initial, 0), ("N_limit", N_limit, 1), ("prec", prec, 2)):
@@ -418,8 +461,8 @@ def _guaranteed_levels(r, k, width, *, deadline, N_initial, N_limit, prec) -> In
             continue
         L_out = _l_out(r, N, alpha)
         target = obiettivo / 8
-        alti_b, high, p1 = _enclose(flint, diag_su, bande, k, target, prec, deadline)
-        low, alti_giu, p2 = _enclose(flint, diag_giu, bande, k, target, prec, deadline)
+        alti_b, high, p1 = _enclose(flint, diag_su, bande, k, target, prec, deadline, method)
+        low, alti_giu, p2 = _enclose(flint, diag_giu, bande, k, target, prec, deadline, method)
         incerto = incerto or max(p1, p2) > PREC_MAX
         if not L_out > alti_giu[-1]:
             N *= 2

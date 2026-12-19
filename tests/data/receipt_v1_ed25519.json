@@ -1,0 +1,59 @@
+{
+ "format": "rigorous-levels-receipt/1",
+ "record": {
+  "computation": "guaranteed_levels",
+  "input": {
+   "k": 3,
+   "rotor": {
+    "E_C": "0.3",
+    "cosines": [
+     [
+      1,
+      "-15.0"
+     ]
+    ],
+    "n_g": "0.25"
+   },
+   "width": "1e-12"
+  },
+  "producer": {
+   "package": "rigorous-levels",
+   "python-flint": "0.9.0",
+   "version": "0.5.2"
+  },
+  "result": {
+   "N": 32,
+   "intervals": [
+    [
+     "-1.20770337796876958691428e+1",
+     "-1.20770337796876248148691e+1"
+    ],
+    [
+     "-6.39446404696104764298071e+0",
+     "-6.39446404696097658870712e+0"
+    ],
+    [
+     "-1.05646595892292793905654e+0",
+     "-1.05646595892285688478295e+0"
+    ]
+   ],
+   "prec": 128,
+   "state": "GUARANTEED"
+  },
+  "schema": "rigorous-levels-record/1"
+ },
+ "record_sha384": "aea13f7ca94efded4cd4b8ba10cff10cec85454b7ddc720b050897c56f52485906101845c1a40c156885f5252fcf6c11",
+ "registry": "omega-registry/1",
+ "signatures": [
+  {
+   "alg": "Ed25519",
+   "key_id": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+   "public_key": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+   "signature": "f51ae322e0aa57b48947fe6de1e5e0e985156efc93fe0fc9faec5d2425024154992761776e7c77da2d5c602e1b949169ca2b8a3ec5f0962f73bc0465e99d5c00"
+  }
+ ],
+ "signed_at": "2026-12-19T00:00:00Z",
+ "suite": [
+  "Ed25519"
+ ]
+}

@@ -3102,7 +3102,9 @@ class TestIcaclsFullPath20261217(unittest.TestCase):
         root = pathlib.Path(isolation.__file__).parent
         found = [(p.relative_to(root).as_posix(), n) for p in sorted(root.rglob("*.py"))
                  for n, ln in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if "shutil.which(" in ln]
-        self.assertEqual([f for f, _ in found], ["isolation.py"], found)   # only inside _which
+        # only inside isolation._which and the common core's which_absolute (the copied nucleo, which drops an answer
+        # that is not an absolute path: the same rule)
+        self.assertEqual([f for f, _ in found], ["_nucleo/programs.py", "isolation.py"], found)
 
     def test_an_engine_is_never_the_one_of_the_current_folder(self):
         """Windows: shutil.which looks in the current folder before PATH, so a podman.exe left in the folder from which a

@@ -6,6 +6,38 @@ were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, 
 (GitHub release; on PyPI the same day, the same files). 0.5.1 on 2026-12-14 (GitHub release; on PyPI). 0.5.2 is dated
 2026-12-20, the day of its release; it is released when the tag `v0.5.2` has its GitHub release.
 
+## Unreleased — prototype of 2026-12-19 (branch `prototipo-20261219`, on 0.5.2; not released, version still 0.5.2)
+
+- **Signed receipt** (`rigorous_levels.receipt`, format `rigorous-levels-receipt/1`, rule written first in
+  `docs/RECEIPT.md`): a record signed with Ed25519 + ML-DSA-65 (or one of them); every signature covers the suite and
+  all key ids, so one signature taken out of a hybrid is not a valid smaller receipt; `record_sha384` (ETSI TS 119 312
+  V2.1.1 §5.2.2: 384 bits for over 20 years). Verification offline by the standard library (`_ed25519.py`, derived
+  from agent-payment-chain; `_mldsa_verify.py`, copied from it) and, when installed, by `cryptography` too: a
+  signature counts only if every verifier asked accepts it, a disagreement is INVALID with its reason, never an
+  exception. The suite is judged at the year of the verification with the registry `omega-registry/1` of the common
+  core (NIST IR 8547, October 2026: Ed25519 alone deprecated after 2030, refused after 2035). CLI `keygen` (seed file
+  0600, never over an existing file), `sign`, `verify [--trust] [--year] [--recompute]`; exit 0 / 1 / 2.
+- **Common core copied**: `src/rigorous_levels/_nucleo/` = omega-nucleo-comune 0.6.0 (prototype `ffb2ddf`, not
+  released), by its `nucleo_sync.py`; to be copied again from the released 0.6.0 before a release. The wheel carries it
+  (`rigorous_levels._nucleo` with LICENSE, NOTICE, manifest).
+- **Speed, same results**: `_round_dyadic` finds its exponent from the bit lengths instead of one Fraction per step;
+  on 120 seeded transmons (40 device regime, 40 wide range as cos φ, 40 as cos 2φ) the strings, N, prec and state are
+  those of 0.5.2 in 120 of 120 (`bench/speed_20261219.py`, Python 3.14, the trees run old, new, new, old; median
+  0.141 s against 0.163 s, total 70.4 s against 76.2 s), and the determinism hash is unchanged (`d566c74e…`). An empty interval there now raises ValueError (0.5.2 looped for ever; no caller reaches it).
+- **`guaranteed_levels(method="predicted")`**, opt-in: the bisection is walked with the float estimates and only its
+  first bracket and final cell are proven by counts; a walk that a count contradicts falls back to the bisection.
+  Same guarantee; the same ends as the default when the bisection meets no uncertain count (measured: 120 of 120, and
+  the same `prec`); `prec` may otherwise be lower. Median 0.065 s on the same 120, total unchanged (71.0 s): the
+  slowest cases spend their time outside the bisection. The default stays "bisect", whose results the records compare.
+- **Competitors measured on 2026-12-19** (`bench/competitors_20261219.py`, table in the README): scqubits 5.0,
+  QuTiP 5.4.0, numpy, mpmath 1.4.1 and python-flint's rigorous `acb_mat.eig` at ncut 30 are wrong by more than
+  1e-6 GHz on 50 of 240 levels; Arb's enclosure of the truncated matrix excludes the truth on 71 of 240.
+- `check_tree.py`: a relative import inside `src/` is resolved against its package and checked like an absolute one
+  (outside `src/` or above the package root it stays a defect; 3 new cases in the positive control); kind `copy` used
+  for the common core and `_mldsa_verify.py`; `qutip` allowed for the bench only; git and gitleaks found by a relative path (Windows looks in the current folder first) are never run;
+  FILE_LIST.tsv and the copies of the positive control are written with `\n` on every system.
+- CI: the two test files are in every job, and each job checks that the signing tests ran.
+
 ## 0.5.2 — 2026-12-20
 
 Security fix, Windows only: a program left in the folder from which a run is started could run outside the sandbox,

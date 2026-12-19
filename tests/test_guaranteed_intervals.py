@@ -327,7 +327,7 @@ class TestRevisione0811(unittest.TestCase):
         IG.guaranteed_levels(Rotor(1.0, {1: -1.0, 2: 0.5}), 3)        # check: un Rotor vero passa
 
     def test_motivo_conteggi_incerti(self):
-        def finto(fl, diag, bande, k, t, p, d):
+        def finto(fl, diag, bande, k, t, p, d, *metodo):
             return [Fraction(-10 ** 9)] * k, [Fraction(10 ** 9)] * k, 2 * IG.PREC_MAX
         with mock.patch.object(IG, "_enclose", finto):
             with self.assertRaises(IG.OutOfDomain) as e:
@@ -335,7 +335,7 @@ class TestRevisione0811(unittest.TestCase):
         self.assertIn("uncertain", str(e.exception))
         chiamate = []
 
-        def prima_incerto(fl, diag, bande, k, t, p, d):        # incerto solo al primo N, poi certo ma largo
+        def prima_incerto(fl, diag, bande, k, t, p, d, *metodo):        # incerto solo al primo N, poi certo ma largo
             chiamate.append(1)
             return [Fraction(-10 ** 9)] * k, [Fraction(10 ** 9)] * k, (2 * IG.PREC_MAX if len(chiamate) <= 2 else 128)
         with mock.patch.object(IG, "_enclose", prima_incerto):
@@ -343,7 +343,7 @@ class TestRevisione0811(unittest.TestCase):
                 IG.guaranteed_levels(Rotor(1.0, {1: -5.0}), 3, 1.0, N_initial=4, N_limit=8)
         self.assertEqual(len(chiamate), 4)                          # due basi: N = 4 poi N = 8
         self.assertIn("uncertain", str(e.exception))
-        def al_massimo(fl, diag, bande, k, t, p, d):                # PREC_MAX usata ma conteggi certi
+        def al_massimo(fl, diag, bande, k, t, p, d, *metodo):                # PREC_MAX usata ma conteggi certi
             return [Fraction(-10 ** 9)] * k, [Fraction(10 ** 9)] * k, IG.PREC_MAX
         with mock.patch.object(IG, "_enclose", al_massimo):
             with self.assertRaises(IG.OutOfDomain) as e:

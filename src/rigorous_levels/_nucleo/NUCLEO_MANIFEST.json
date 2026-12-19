@@ -1,0 +1,20 @@
+{
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE": "25874b3713288a0c3ad04c1ae8a2117a2fc7cab022c2e641fcd14b424252ab2a",
+    "__init__.py": "3824f117e503aecdf62846f5e3eab5e87f08cd58dfec827d0b3525601de518b3",
+    "bell_beacon.py": "a02ab1daec05e7d9f10213f2765673a2ad81afe15fb0148469a37e081e97079d",
+    "canonical.py": "54e4e48081575a4f15b394bc4347ef96702c088ae14b861aaefa3109be6aff91",
+    "files.py": "ddc458a2d629760aecb9b168c356e6b320e6c3e7a545ef1d467376969842dd09",
+    "isolation.py": "6ddf24a4c95e7417e8e51a008e996c7c941b6a06743cdc07f38e237e40552e62",
+    "jsonio.py": "b9162ddd9a719d77ec6092ad4629cc9eff8b5ebd777c8a50cccedf3504ee3a9a",
+    "longterm.py": "041fbbb28766b359412dfccbb42d8f114c0af86811187e20ef6c037a7301d50d",
+    "mldsa.py": "89d5e442e4fc1b2f90ba550ba0d566dd1f0a4c946401757dab4bb48026f6bf97",
+    "openssl.py": "6d22f70c39cb4e2a5be146d3c461e0656c8f68a781d2eefc1b3e88c42d34fbc6",
+    "programs.py": "485153a7d908345f55693e87e90ad5baab35d467f02370d86e16422a51806fa3",
+    "registry.py": "fe303694e4f32cec6fba45d5c030f899d8c3b01234a1b99be373f52d785df3cf"
+  },
+  "format": "omega-nucleo-manifest/1",
+  "nucleo_commit": "ffb2ddf4b584545c23ec3a2b309f80ee74bf51c5",
+  "nucleo_version": "0.6.0"
+}

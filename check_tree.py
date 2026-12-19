@@ -39,6 +39,10 @@ KINDS = ("copy", "derived", "new", "managed")
 # closed list of the paths that may be "managed": the files of the updates declared in .github/dependabot.yml
 GESTITI = re.compile(r"\.github/workflows/[^/]+\.ya?ml")
 TERZE_PARTI = {"numpy", "scipy", "flint", "mpmath", "scqubits", "sympy",
+               # optional: signing receipts, and a second verifier of their signatures (rigorous_levels.receipt)
+               "cryptography",
+               # bench only: a competitor measured by bench/competitors_20261219.py (never imported by the package)
+               "qutip",
                # optional ports of the multiport (imported only inside the sandbox, by the runner):
                "diatomic", "SQcircuit", "pyEPR", "centrex_tlf", "transmon_charge_basis", "transmon_CPB_analytic"}
 # modules absent from the repository, imported only inside a try that treats their absence as an error (failed, not skipped)
@@ -59,8 +63,22 @@ def sha256(p):
         return hashlib.sha256(f.read()).hexdigest()
 
 
+def programma(nome):
+    """The absolute path of a program found in PATH, or None. On Windows shutil.which looks in the current folder first
+    and then answers a relative path: such a program is never run (the class fixed in isolation._which by 0.5.2)."""
+    exe = shutil.which(nome)
+    return exe if exe and os.path.isabs(exe) else None
+
+
+def git():
+    exe = programma("git")
+    if not exe:
+        raise SystemExit("ERROR git: not found in a full folder of PATH")
+    return exe
+
+
 def file_del_repo(radice):
-    r = subprocess.run(["git", "-C", radice, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    r = subprocess.run([git(), "-C", radice, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                        capture_output=True)
     if r.returncode != 0:
         raise SystemExit("ERROR git ls-files: " + r.stderr.decode(errors="replace").strip())
@@ -148,13 +166,20 @@ def controlla_import(percorso, testo, nudi, qualificati, nomi_pacchetto, difetti
         if isinstance(n, ast.Import):
             nomi = [a.name for a in n.names]
         elif isinstance(n, ast.ImportFrom):
+            modulo = n.module
             if n.level:
-                difetti.append(f"relative_import {percorso}:{n.lineno}")
-                continue
-            if n.module in nomi_pacchetto:
-                nomi = [n.module + "." + a.name for a in n.names]
+                # resolved against the package of the file and then checked as an absolute import (the copied common
+                # core uses "from .jsonio import …"); outside src/, or above the package root, it stays a defect
+                pacchetto = percorso[len(SRC):].split("/")[:-1] if percorso.startswith(SRC) else []
+                if not pacchetto or n.level > len(pacchetto):
+                    difetti.append(f"relative_import {percorso}:{n.lineno}")
+                    continue
+                base = ".".join(pacchetto[:len(pacchetto) - n.level + 1])
+                modulo = base + "." + n.module if n.module else base
+            if modulo in nomi_pacchetto:
+                nomi = [modulo + "." + a.name for a in n.names]
             else:
-                nomi = [n.module]
+                nomi = [modulo]
         elif isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute)) \
                 and (getattr(n.func, "id", None) == "__import__" or getattr(n.func, "attr", None) == "import_module"):
             if n.args and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str):
@@ -173,12 +198,12 @@ def controlla_stringhe(percorso, testo, difetti):
 
 
 def gitleaks(radice, difetti):
-    exe = shutil.which("gitleaks")
+    exe = programma("gitleaks")
     if not exe:
         difetti.append("gitleaks_missing: install it (the secret scan is never skipped)")
         return
     comandi = [[exe, "dir", radice, "--no-banner", "--redact", "--exit-code", "1"]]
-    if subprocess.run(["git", "-C", radice, "rev-parse", "--verify", "-q", "HEAD"], capture_output=True).returncode == 0:
+    if subprocess.run([git(), "-C", radice, "rev-parse", "--verify", "-q", "HEAD"], capture_output=True).returncode == 0:
         comandi.append([exe, "git", radice, "--no-banner", "--redact", "--exit-code", "1"])
     for c in comandi:
         r = subprocess.run(c, capture_output=True, text=True)
@@ -268,7 +293,7 @@ def aggiorna(radice):
         if p not in visti:
             print(f"added {p} (kind new)")
             nuove.append("\t".join((p, sha256(os.path.join(radice, p)), "new", "-")))
-    with open(percorso, "w", encoding="utf-8") as f:
+    with open(percorso, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(nuove) + "\n")
 
 
@@ -278,22 +303,22 @@ def controllo_positivo(radice):
         for p in file_del_repo(radice) + [ELENCO]:
             os.makedirs(os.path.join(d, os.path.dirname(p)), exist_ok=True)
             shutil.copy2(os.path.join(radice, p), os.path.join(d, p))
-        subprocess.run(["git", "-C", d, "init", "-q"], check=True)
+        subprocess.run([git(), "-C", d, "init", "-q"], check=True)
         return d
 
     def aggiungi(d, p, testo):
-        with open(os.path.join(d, p), "a", encoding="utf-8") as f:
+        with open(os.path.join(d, p), "a", encoding="utf-8", newline="\n") as f:
             f.write(testo)
 
     def sostituisci(d, p, vecchio, nuovo):
         with open(os.path.join(d, p), encoding="utf-8") as f:
             testo = f.read()
         assert vecchio in testo, vecchio
-        with open(os.path.join(d, p), "w", encoding="utf-8") as f:
+        with open(os.path.join(d, p), "w", encoding="utf-8", newline="\n") as f:
             f.write(testo.replace(vecchio, nuovo))
 
     def indicizza(d):   # the deleted file stays in the git index, as in a clone where it was not "git rm"-ed
-        subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+        subprocess.run([git(), "-C", d, "add", "-A"], check=True)
 
     def segna(d, p, valore, kind=None, origine=None):   # rewrite the columns of the line of p (None = as it is)
         with open(os.path.join(d, ELENCO), encoding="utf-8") as f:
@@ -308,6 +333,12 @@ def controllo_positivo(radice):
         ("untouched", lambda d: None, None),
         ("import of a module that is not allowed", lambda d: aggiungi(d, "src/rigorous_levels/__init__.py", "\nimport requests\n"),
          "import_not_allowed"),
+        ("relative import of a module that does not exist",
+         lambda d: aggiungi(d, "src/rigorous_levels/_nucleo/canonical.py", "\nfrom .absent import x\n"), "import_not_allowed"),
+        ("relative import above the package root",
+         lambda d: aggiungi(d, "src/rigorous_levels/__init__.py", "\nfrom .. import x\n"), "relative_import"),
+        ("relative import in a test", lambda d: aggiungi(d, "tests/test_readme_example.py", "\nfrom . import x\n"),
+         "relative_import"),
         ("unlisted file", lambda d: aggiungi(d, "src/rigorous_levels/extraneous.py", "X = 1\n"), "file_not_listed"),
         ("home-directory path", lambda d: aggiungi(d, "README.md", "\n/ho" + "me/alice/project\n"), "deny_list"),
         ("hidden folder under ~", lambda d: aggiungi(d, "README.md", "\n~/" + ".config/x\n"), "deny_list"),
@@ -365,7 +396,7 @@ def controllo_positivo(radice):
             with open(os.path.join(d, ELENCO), encoding="utf-8") as f:
                 prima = f.read().split("\n")
             altera(d)
-            rc = subprocess.run([sys.executable, os.path.join(d, "check_tree.py")] + argv, capture_output=True).returncode
+            rc = subprocess.run([sys.executable, "-B", os.path.join(d, "check_tree.py")] + argv, capture_output=True).returncode
             with open(os.path.join(d, ELENCO), encoding="utf-8") as f:
                 dopo = f.read().split("\n")
         finally:
@@ -375,7 +406,27 @@ def controllo_positivo(radice):
         print(f"{'OK ' if ok else 'KO '} {nome}: exit {rc}, {righe} lines of {ELENCO} changed"
               + ("" if ok else f" (expected exit {rc_atteso}, {righe_attese} lines)"))
         esito |= not ok
-    return esito
+    # a program found only through a relative PATH entry (what Windows does with the current folder) is never run
+    with tempfile.TemporaryDirectory() as d:
+        nome = "fake-program-check-tree"
+        exe = os.path.join(d, nome + (".exe" if os.name == "nt" else ""))
+        with open(exe, "wb"):
+            pass
+        os.chmod(exe, 0o700)
+        prima, path = os.getcwd(), os.environ.get("PATH", "")
+        try:
+            os.chdir(d)
+            os.environ["PATH"] = os.curdir
+            relativo = programma(nome)
+            os.environ["PATH"] = d
+            assoluto = programma(nome)
+        finally:
+            os.chdir(prima)
+            os.environ["PATH"] = path
+    ok = relativo is None and assoluto is not None and os.path.isabs(assoluto)
+    print(f"{'OK ' if ok else 'KO '} program found only by a relative PATH entry: {relativo!r} (expected None); "
+          f"by a full one: {assoluto!r}")
+    return esito | (not ok)
 
 
 def main():
