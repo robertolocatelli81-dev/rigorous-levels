@@ -17,7 +17,6 @@ digests, the time of the check, and a function that verifies one time-stamp toke
 which algorithms it rests. Closed: what the rule does not allow is RenewalRefused with a reason of REASONS."""
 import base64
 import binascii
-import time
 
 from .canonical import canonical_json_sorted_ascii
 from .jsonio import JsonRefused, json_loads_strict
@@ -175,7 +174,12 @@ def append_link(text, hash_name: str, kind: str, token: bytes, registry=DEFAULT)
 
 
 def _year(seconds: int) -> int:
-    return time.gmtime(seconds).tm_year
+    """The UTC year of `seconds` (0 to MAX_TIME), by arithmetic: time.gmtime of Windows stops at the year 3000."""
+    z = seconds // 86400 + 719468                     # days from 0000-03-01 (H. Hinnant, "civil_from_days")
+    era, doe = divmod(z, 146097)
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    return era * 400 + yoe + (1 if (5 * doy + 2) // 153 >= 10 else 0)   # January and February: the next year
 
 
 def verify_renewal(text, digest_of, check_stamp, now: int, registry=DEFAULT) -> dict:

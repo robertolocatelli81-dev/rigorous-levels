@@ -22,6 +22,7 @@ import sys
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from rigorous_levels import _ed25519, _mldsa_verify
+from rigorous_levels._nucleo import ed25519_order
 from rigorous_levels._nucleo.canonical import canonical_json_sorted_ascii
 from rigorous_levels._nucleo.registry import DEFAULT as REGISTRY, DISALLOWED
 from rigorous_levels.record import (CHECK_SECONDS, MAX_BYTES, RecordRefused, _read_file, check_record, loads,
@@ -103,13 +104,23 @@ def read_receipt(rec) -> None:
         if s["alg"] != alg:
             raise ReceiptRefused(f"{where}.alg: expected {alg}, the algorithm of the suite at this place")
         pk = _hex(s["public_key"], SIZES[alg][0], f"{where}.public_key")
-        if alg == "Ed25519" and _ed25519.small_order(pk):
-            raise ReceiptRefused(f"{where}.public_key: a point of small order (a fixed signature fits every message)")
+        if alg == "Ed25519":    # omega-nucleo-comune 0.7.0, rule "Ed25519 keys and R" (docs/RECEIPT.md §2)
+            why = ed25519_order.key_problem(pk)
+            if why is not None:
+                raise ReceiptRefused(f"{where}.public_key: {_WHY[why]}")
         _hex(s["signature"], SIZES[alg][1], f"{where}.signature")
         if not isinstance(s["key_id"], str) or not _HEX64.match(s["key_id"]):
             raise ReceiptRefused(f"{where}.key_id: expected 64 lowercase hex digits")
         if s["key_id"] != hashlib.sha256(pk).hexdigest():
             raise ReceiptRefused(f"{where}.key_id: not the SHA-256 of the public key")
+
+
+# the answers of ed25519_order.strict_problem, in the words of a refusal
+_WHY = {"key_not_decodable": "not a point (RFC 8032 5.1.3)",
+        "small_order_key": "a point of small order (a fixed signature fits every message)",
+        "mixed_order_key": "a point of mixed order (outside the subgroup of order L)",
+        "r_not_decodable": "R is not a point (RFC 8032 5.1.3)",
+        "small_order_r": "R is a point of small order"}
 
 
 def _native(alg: str, pk: bytes, msg: bytes, sig: bytes) -> Optional[bool]:
@@ -165,6 +176,9 @@ def verify_receipt(rec, trusted: Optional[Sequence[str]] = None, year: Optional[
             reasons.append(f"{alg}: the verifiers disagree (this package: {ours}, cryptography: {theirs})")
         elif not ours:
             reasons.append(f"{alg}: signature invalid")
+        r_why = ed25519_order.r_problem(sig) if alg == "Ed25519" else None   # nucleo 0.7.0: an R the equation may pass
+        if r_why is not None:
+            reasons.append(f"{alg}: {_WHY[r_why]}")
     ids = [s["key_id"] for s in rec["signatures"]]
     untrusted = [] if trusted is None else [k for k in ids if k not in trusted]
     reasons += [f"key {k} is not among the trusted keys" for k in untrusted]

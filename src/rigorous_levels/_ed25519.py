@@ -67,14 +67,6 @@ _GY = 4 * pow(5, P - 2, P) % P
 G = _decompress(_GY.to_bytes(32, "little"))
 
 
-def small_order(pub: bytes) -> bool:
-    """True when `pub` encodes a point of order 1, 2, 4 or 8 ([8]A is the identity). RFC 8032 does not refuse such a
-    key, and with one a fixed signature verifies for every message (the identity 01 00..00: R = [S]B); a receipt
-    refuses it (docs/RECEIPT.md §2). False for bytes that are not a point (verify says False for those)."""
-    a = _decompress(pub) if isinstance(pub, bytes) else None
-    return a is not None and _eq(_mul(8, a), (0, 1, 1, 0))
-
-
 def verify(pub, msg, sig) -> bool:
     """RFC 8032 5.1.7: the cofactorless equation [S]B = R + [k]A, S < L, A and R canonical encodings of points.
     TypeError for an argument that is not bytes."""

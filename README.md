@@ -79,7 +79,7 @@ guaranteed_levels, ...`; the Italian names of 0.2.0 are deprecated aliases that 
    The records go into a hash-chained ledger that [pq-scitt](https://github.com/robertolocatelli81-dev/pq-scitt)
    verifies and exports as SCITT Transparent Statements signed with ML-DSA-65: the signature says who logged a
    record, the recomputation says that its intervals hold.
-   **A signed receipt of a record** (`rigorous_levels.receipt`, prototype of 2026-12-19, not released; the rule is
+   **A signed receipt of a record** (`rigorous_levels.receipt`, from 0.6.0, written as the prototype of 2026-12-19; the rule is
    `docs/RECEIPT.md`): the record signed with Ed25519 and ML-DSA-65 together (or one of them), the suite and both key
    ids under every signature, SHA-384 of the record as its identifier, the closed list of algorithms and their NIST
    IR 8547 dates named by version (`omega-registry/1`). `python -m rigorous_levels.receipt verify` checks it offline

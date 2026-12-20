@@ -23,6 +23,7 @@ import unittest.mock
 from contextlib import redirect_stderr, redirect_stdout
 
 from rigorous_levels import _ed25519, _mldsa_verify
+from rigorous_levels._nucleo import ed25519_order
 from rigorous_levels import receipt as R
 from rigorous_levels.record import loads
 
@@ -329,8 +330,10 @@ class TestEd25519AgainstCryptography(unittest.TestCase):
         pk, sig_b = bytes.fromhex(bad["signatures"][0]["public_key"]), bytes.fromhex(bad["signatures"][0]["signature"])
         self.assertIs(R._native("Ed25519", pk, R.message(bad), sig_b), False)
         got = R.verify_receipt(bad, year=2026)
+        r_why = ed25519_order.r_problem(sig_b)                 # 0.6.0: an R that is not a point is named as well
         self.assertEqual((got["verdict"], got["verifiers"], got["reasons"]),
-                         (R.INVALID, [["Ed25519", "python+cryptography"]], ["Ed25519: signature invalid"]))
+                         (R.INVALID, [["Ed25519", "python+cryptography"]],
+                          ["Ed25519: signature invalid"] + ([f"Ed25519: {R._WHY[r_why]}"] if r_why else [])))
 
 
 @unittest.skipUnless(CRYPTO, "cryptography with ML-DSA absent: CI installs it (requirements/ci.txt)")
@@ -480,6 +483,10 @@ TORSION = ("01" + "00" * 31, "ec" + "ff" * 30 + "7f", "00" * 31 + "80", "00" * 3
            "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85")
 
 
+# not points (RFC 8032 5.1.3): x = 0 with the sign bit set (the neutral point, the point of order 2), y = p
+NOT_POINTS = ("01" + "00" * 30 + "80", "ec" + "ff" * 31, "ed" + "ff" * 30 + "7f")
+
+
 def _encode(pt):
     x, y, z, _ = pt
     zi = pow(z, _ed25519.P - 2, _ed25519.P)
@@ -500,27 +507,66 @@ class TestNemesis20261219(unittest.TestCase):
             R.verify_receipt(rec, year=2026)
 
     def test_every_point_of_small_order(self):
+        """0.6.0: the check is omega-nucleo-comune 0.7.0 ed25519_order (in _nucleo/): the eight points of small order
+        are refused as such; the two encodings of x = 0 with the sign bit and a y >= p are not points (RFC 8032 5.1.3)
+        and are refused as not points (until 0.6.0 they reached the equation: INVALID, not refused)."""
         decoded = 0
-        for h in TORSION:
+        for h in TORSION + NOT_POINTS:
             a = bytes.fromhex(h)
-            if _ed25519._decompress(a) is None:
-                self.assertFalse(_ed25519.small_order(a), h)
-                continue
-            decoded += 1
-            self.assertTrue(_ed25519.small_order(a), h)
             rec = fixture("ed25519")
             rec["signatures"][0].update(public_key=h, key_id=hashlib.sha256(a).hexdigest())
+            if _ed25519._decompress(a) is None:
+                self.assertEqual(ed25519_order.key_problem(a), "key_not_decodable", h)
+                with self.assertRaisesRegex(R.ReceiptRefused, r"public_key: not a point"):
+                    R.verify_receipt(rec, year=2026)
+                continue
+            decoded += 1
+            self.assertEqual(ed25519_order.key_problem(a), "small_order_key", h)
             with self.assertRaisesRegex(R.ReceiptRefused, "small order"):
                 R.verify_receipt(rec, year=2026)
-        self.assertGreaterEqual(decoded, 6)
+        self.assertEqual(decoded, len(TORSION))
         rng = random.Random(20261219)
         for _ in range(20):                                    # points of large order are not refused
             p = _ed25519._mul(rng.randrange(1, _ed25519.L), _ed25519.G)
-            self.assertFalse(_ed25519.small_order(_encode(p)))
-        self.assertFalse(_ed25519.small_order(b"\x00" * 31))
-        self.assertFalse(_ed25519.small_order("01" + "00" * 31))
+            self.assertIsNone(ed25519_order.key_problem(_encode(p)))
         for name in ("ed25519", "hybrid"):
             self.assertEqual(R.verify_receipt(fixture(name), year=2026)["verdict"], R.VALID)
+
+    def test_mixed_order_key_and_small_order_r(self):
+        """0.6.0 (nucleo 0.7.0): a key of mixed order (a key plus a point of order 8) is refused with the form; an R
+        of small order makes the receipt INVALID with its reason; until 0.6.0 the receipt saw only keys of small
+        order."""
+        rec = fixture("ed25519")
+        pk = bytes.fromhex(rec["signatures"][0]["public_key"])
+        t8 = ed25519_order.decode(bytes.fromhex(TORSION[4]))           # a point of order 8
+        mixed = ed25519_order.encode(ed25519_order.add(ed25519_order.decode(pk), t8))
+        bad = fixture("ed25519")
+        bad["signatures"][0].update(public_key=mixed.hex(), key_id=hashlib.sha256(mixed).hexdigest())
+        with self.assertRaisesRegex(R.ReceiptRefused, r"^signatures\[0\]\.public_key: a point of mixed order"):
+            R.verify_receipt(bad, year=2026)
+        sig = bytes.fromhex(rec["signatures"][0]["signature"])
+        bad = fixture("ed25519")
+        bad["signatures"][0]["signature"] = (bytes.fromhex(TORSION[0]) + sig[32:]).hex()
+        got = R.verify_receipt(bad, year=2026)                        # a signature, not the form: INVALID with its reason
+        self.assertEqual(got["verdict"], R.INVALID)
+        self.assertIn("Ed25519: R is a point of small order", got["reasons"])
+
+    def test_small_order_r_with_a_true_equation(self):
+        """R = the neutral point and S = k*a under the good key of the fixture: the cofactorless equation holds (this
+        package and, when installed, cryptography accept the signature), and the receipt is INVALID by the R alone."""
+        rec = fixture("ed25519")
+        h = hashlib.sha512(SEED_ED).digest()
+        a = (int.from_bytes(h[:32], "little") & ((1 << 254) - 8)) | (1 << 254)
+        pk = bytes.fromhex(rec["signatures"][0]["public_key"])
+        self.assertEqual(_encode(_ed25519._mul(a, _ed25519.G)), pk)          # the fixture's key is SEED_ED's
+        r_enc, msg = bytes.fromhex(TORSION[0]), R.message(rec)
+        k = int.from_bytes(hashlib.sha512(r_enc + pk + msg).digest(), "little") % _ed25519.L
+        sig = r_enc + (k * a % _ed25519.L).to_bytes(32, "little")
+        self.assertTrue(_ed25519.verify(pk, msg, sig))
+        self.assertIn(R._native("Ed25519", pk, msg, sig), (True, None))
+        rec["signatures"][0]["signature"] = sig.hex()
+        got = R.verify_receipt(rec, year=2026)
+        self.assertEqual((got["verdict"], got["reasons"]), (R.INVALID, ["Ed25519: R is a point of small order"]))
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFO on this system (Windows named pipes: not covered here)")
     def test_fifo_and_devices_refused_at_once(self):

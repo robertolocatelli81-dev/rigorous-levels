@@ -3,10 +3,13 @@
 All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2026-11-12 (GitHub release with attested wheel and sdist; on PyPI since 2026-11-14, the same files) and
 0.3.1 on 2026-11-22 (GitHub release with wheel and sdist; on PyPI since the same day, the same files). 0.1.0 and 0.2.0
 were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, the same files). 0.5.0 on 2026-12-10
-(GitHub release; on PyPI the same day, the same files). 0.5.1 on 2026-12-14 (GitHub release; on PyPI). 0.5.2 is dated
-2026-12-20, the day of its release; it is released when the tag `v0.5.2` has its GitHub release.
+(GitHub release; on PyPI the same day, the same files). 0.5.1 on 2026-12-14 (GitHub release; on PyPI). 0.5.2 on 2026-12-20 (GitHub release; on PyPI the same day, the same files). 0.6.0 is dated 2026-12-20; it is released
+when the tag `v0.6.0` has its GitHub release.
 
-## Unreleased — prototype of 2026-12-19 (branch `prototipo-20261219`, on 0.5.2; not released, version still 0.5.2)
+## 0.6.0 — 2026-12-20
+
+The prototype of 2026-12-19 (branch `prototipo-20261219`), with the common core 0.7.0 in place of the two checks it
+wrote again.
 
 - **Signed receipt** (`rigorous_levels.receipt`, format `rigorous-levels-receipt/1`, rule written first in
   `docs/RECEIPT.md`): a record signed with Ed25519 + ML-DSA-65 (or one of them); every signature covers the suite and
@@ -17,9 +20,19 @@ were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, 
   exception. The suite is judged at the year of the verification with the registry `omega-registry/1` of the common
   core (NIST IR 8547, October 2026: Ed25519 alone deprecated after 2030, refused after 2035). CLI `keygen` (seed file
   0600, never over an existing file), `sign`, `verify [--trust] [--year] [--recompute]`; exit 0 / 1 / 2.
-- **Common core copied**: `src/rigorous_levels/_nucleo/` = omega-nucleo-comune 0.6.0 (prototype `ffb2ddf`, not
-  released), by its `nucleo_sync.py`; to be copied again from the released 0.6.0 before a release. The wheel carries it
-  (`rigorous_levels._nucleo` with LICENSE, NOTICE, manifest).
+- **Common core copied**: `src/rigorous_levels/_nucleo/` = omega-nucleo-comune 0.7.0 (tag `v0.7.0`, commit
+  c4f8a55), by its `nucleo_sync.py`. The wheel carries it (`rigorous_levels._nucleo` with LICENSE, NOTICE, manifest).
+- **Ed25519 keys and R of a receipt** (docs/RECEIPT.md §2): the core's `ed25519_order`, not a list of this package.
+  A public key that RFC 8032 5.1.3 does not decode, of small order or of mixed order (a key plus a point of order 8)
+  is refused with the form; the prototype refused the eight points of small order, left a key that RFC 8032 does
+  not decode (x = 0 with the sign bit set, y >= p) to the equation (INVALID there, not refused), and read a key of mixed
+  order. An R that is not a point or is of small order adds its reason to an INVALID verdict.
+- **Files the command line reads** (`record._read_file`, also for `receipt`): the core's `read_regular`: a FIFO, a
+  device or a folder refused without blocking; a file that grows, shrinks or is rewritten while read is refused (the
+  prototype saw only growth); the bytes are read twice.
+- `pyproject.toml`: the extra `receipt` asks for `cryptography>=50.0.0` (was 48.0.0): versions before 49.0.0 and
+  50.0.0 are named by GHSA-jwv3-5hgf-82ww, GHSA-m2h6-j472-rp4c and GHSA-g6cj-pr64-35w5; the CI already installs
+  50.0.1.
 - **Speed, same results**: `_round_dyadic` finds its exponent from the bit lengths instead of one Fraction per step;
   on 120 seeded transmons (40 device regime, 40 wide range as cos φ, 40 as cos 2φ) the strings, N, prec and state are
   those of 0.5.2 in 120 of 120 (`bench/speed_20261219.py`, Python 3.14, the trees run old, new, new, old; median

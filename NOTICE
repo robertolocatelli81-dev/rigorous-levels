@@ -9,8 +9,9 @@ CC0-1.0"; scipy, sympy, scqubits (optional) and mpmath (tests only): BSD license
 multiport ports (read on 2026-11-11): SQcircuit and pyEPR-quantum BSD, centrex-tlf MIT, diatomic-py BSD-3-Clause
 (license file of its repository).
 
-Prototype of 2026-12-19 (not released). Code of the same author copied into this package, Apache-2.0 like it:
-- src/rigorous_levels/_nucleo/: the common core omega-nucleo-comune 0.6.0 (prototype, commit ffb2ddf, not released),
+From 0.6.0 (written as the prototype of 2026-12-19). Code of the same author copied into this package, Apache-2.0
+like it:
+- src/rigorous_levels/_nucleo/: the common core omega-nucleo-comune 0.7.0 (tag v0.7.0, commit c4f8a55),
   copied unchanged by its nucleo_sync.py, with its own LICENSE, NOTICE and NUCLEO_MANIFEST.json (sha256 of each file).
 - src/rigorous_levels/_mldsa_verify.py: agent-payment-chain apc_mldsa.py at commit 55fee9a, unchanged (ML-DSA
   verification by the standard library, written from FIPS 204; checked there against NIST's ACVP vectors).

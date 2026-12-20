@@ -347,7 +347,7 @@ def verify_strand(text, pinned=None) -> Strand:
     if not isinstance(content["specification"], str) or not _SPEC.match(content["specification"]):
         raise BeaconRefused("specification", "strand.content.specification")
     _typed(content["links_radix"], int, "strand.content.links_radix")
-    if not 0 <= content["links_radix"] <= 256:
+    if not 0 <= content["links_radix"] <= 256 or content["links_radix"] == 1:     # 1: twine-rs chain.rs refuses it
         raise BeaconRefused("integer_range", "strand.content.links_radix")
     _typed(content["meta"], dict, "strand.content.meta")
     _typed(content["source"], str, "strand.content.source")
@@ -387,6 +387,8 @@ def verify_tixel(text, strand: Strand) -> Tixel:
 def verify_run(strand: Strand, texts) -> list:
     """Pulses of one chain, each verified, in order of index: each one index + 1 and links[0] = the CID of the one
     before (a gap, a fork, a pulse left out or put twice is `sequence`)."""
+    if not isinstance(texts, (list, tuple)):
+        raise BeaconRefused("wrong_type", "texts")
     tixels = [verify_tixel(t, strand) for t in texts]
     for n in range(1, len(tixels)):
         prev, cur = tixels[n - 1], tixels[n]
@@ -400,6 +402,8 @@ def not_before(strand_text, tixel_text, pinned: str) -> dict:
     against the pinned chain; `declared_timestamp` is the beacon's word, signed, not a proof of time.
     `signature_algorithm` and `time_source` are names of nucleo/registry.py: the pulse proves what it proves while
     that algorithm is allowed, or longer if the pulse itself was time-stamped before (README, "A window of time")."""
+    if pinned is None:                   # verify_strand without a pin proves consistency, not whose chain it is
+        raise BeaconRefused("not_pinned", "pinned")
     strand = verify_strand(strand_text, pinned=pinned)
     tixel = verify_tixel(tixel_text, strand)
     return {"chain": strand.cid.text, "index": tixel.index, "cid": tixel.cid.text,

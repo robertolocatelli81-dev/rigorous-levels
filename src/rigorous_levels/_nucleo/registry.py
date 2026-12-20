@@ -8,7 +8,7 @@ removed: `Registry.extended` gives a registry with another version name, the ent
 remembers the versions it comes from, so that what was written under an older version is still read.
 
 The years are a schedule, not a forecast. Source, read on 2026-12-18: NIST IR 8547, "Transition to Post-Quantum
-Cryptography Standards" (final, October 2026, doi:10.6028/NIST.IR.8547; it obsoletes the draft of 2024-11-12),
+Cryptography Standards" (final, October 2026, doi:10.6028/NIST.IR.8547; its initial public draft is of 2024-11-12),
 section 4.1.1, Table 2: ECDSA, EdDSA and RSA signatures "Deprecated after 2030, Disallowed after 2035"; Table 3:
 ML-DSA (FIPS 204), SLH-DSA (FIPS 205); Table 8: the hash functions. A signature that mixes ML-DSA with a
 traditional algorithm (RFC 10073) is listed with no end year: it holds while one of its two parts holds."""
