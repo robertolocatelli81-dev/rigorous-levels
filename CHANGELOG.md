@@ -4,9 +4,9 @@ All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2
 0.3.1 on 2026-11-22 (GitHub release with wheel and sdist; on PyPI since the same day, the same files). 0.1.0 and 0.2.0
 were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, the same files). 0.5.0 on 2026-12-10
 (GitHub release; on PyPI the same day, the same files). 0.5.1 on 2026-12-14 (GitHub release; on PyPI). 0.5.2 is dated
-2026-12-17, the day of its last changes; it is released when the tag `v0.5.2` has its GitHub release.
+2026-12-20, the day of its release; it is released when the tag `v0.5.2` has its GitHub release.
 
-## 0.5.2 — 2026-12-17
+## 0.5.2 — 2026-12-20
 
 Security fix, Windows only: a program left in the folder from which a run is started could run outside the sandbox,
 as `icacls.exe` (the `appcontainer` engine) or as `podman.exe`, `docker.exe`, `bwrap.exe` or `wasmtime.exe` (the engines
