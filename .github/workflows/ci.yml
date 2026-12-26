@@ -1,5 +1,7 @@
 name: ci
 on:
+  schedule:   # every week also without a push: a new runner image or Python that breaks the suite turns the run red
+    - cron: "13 5 * * 4"
   push:
     branches: ["**"]   # every branch (rule: the CI runs on any branch, test branches included)
   pull_request:

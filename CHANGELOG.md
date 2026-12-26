@@ -24,6 +24,7 @@ No interval, record or receipt changes; the command lines refuse what they read 
   certificate path, `rsa_key_problem`, `token_time`); `ed25519_order` uses PyNaCl for the subgroup check when installed.
 - The files the sandbox engines and the benches write as text have `\n` line ends on every system.
 - CI: at most 5 of the 8 macOS jobs at a time (`max-parallel`); the Windows jobs end after 120 minutes, as the macOS ones.
+  The CI also runs every Thursday without a push.
 
 ## 0.6.0 — 2026-12-20
 
