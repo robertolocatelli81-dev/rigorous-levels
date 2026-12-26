@@ -100,7 +100,7 @@ class TestIntervalli(unittest.TestCase):
         ref = riferimento(ej, ng, 1)
         Nc = 1 + math.ceil(2 * ej ** 0.25)
         vero = IG._matrix
-        with mock.patch.object(IG, "_matrix", lambda r, N, a: vero(r, N, None)):
+        with mock.patch.object(IG, "_matrix", lambda *a: vero(a[0], a[1], None)):
             try:
                 iv = IG.guaranteed_levels(r, 6, N_initial=Nc, N_limit=Nc)
             except IG.OutOfDomain:

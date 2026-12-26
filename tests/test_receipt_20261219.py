@@ -507,7 +507,7 @@ class TestNemesis20261219(unittest.TestCase):
             R.verify_receipt(rec, year=2026)
 
     def test_every_point_of_small_order(self):
-        """0.6.0: the check is omega-nucleo-comune 0.7.0 ed25519_order (in _nucleo/): the eight points of small order
+        """0.6.0: the check is the common core's ed25519_order (in _nucleo/): the eight points of small order
         are refused as such; the two encodings of x = 0 with the sign bit and a y >= p are not points (RFC 8032 5.1.3)
         and are refused as not points (until 0.6.0 they reached the equation: INVALID, not refused)."""
         decoded = 0

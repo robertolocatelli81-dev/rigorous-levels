@@ -42,6 +42,7 @@ TERZE_PARTI = {"numpy", "scipy", "flint", "mpmath", "scqubits", "sympy",
                # optional: signing receipts, and a second verifier of their signatures (rigorous_levels.receipt)
                "cryptography",
                # bench only: a competitor measured by bench/competitors_20261219.py (never imported by the package)
+               "nacl",               # optional in the common core (_nucleo/ed25519_order.py), never required
                "qutip",
                # optional ports of the multiport (imported only inside the sandbox, by the runner):
                "diatomic", "SQcircuit", "pyEPR", "centrex_tlf", "transmon_charge_basis", "transmon_CPB_analytic"}
@@ -412,7 +413,7 @@ def controllo_positivo(radice):
         exe = os.path.join(d, nome + (".exe" if os.name == "nt" else ""))
         with open(exe, "wb"):
             pass
-        os.chmod(exe, 0o700)
+        os.chmod(exe, 0o700)    # classe-ok: C112 an empty file that must be executable, not private
         prima, path = os.getcwd(), os.environ.get("PATH", "")
         try:
             os.chdir(d)

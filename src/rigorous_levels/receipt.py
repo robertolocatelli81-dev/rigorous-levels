@@ -25,8 +25,8 @@ from rigorous_levels import _ed25519, _mldsa_verify
 from rigorous_levels._nucleo import ed25519_order
 from rigorous_levels._nucleo.canonical import canonical_json_sorted_ascii
 from rigorous_levels._nucleo.registry import DEFAULT as REGISTRY, DISALLOWED
-from rigorous_levels.record import (CHECK_SECONDS, MAX_BYTES, RecordRefused, _read_file, check_record, loads,
-                                    read_record)
+from rigorous_levels.record import (CHECK_SECONDS, MAX_BYTES, RecordRefused, _More, _Once, _read_file, check_record,
+                                    loads, read_record)
 
 FORMAT = "rigorous-levels-receipt/1"
 DOMAIN = (FORMAT + "\n").encode("ascii")
@@ -104,7 +104,7 @@ def read_receipt(rec) -> None:
         if s["alg"] != alg:
             raise ReceiptRefused(f"{where}.alg: expected {alg}, the algorithm of the suite at this place")
         pk = _hex(s["public_key"], SIZES[alg][0], f"{where}.public_key")
-        if alg == "Ed25519":    # omega-nucleo-comune 0.7.0, rule "Ed25519 keys and R" (docs/RECEIPT.md §2)
+        if alg == "Ed25519":    # omega-nucleo-comune, rule "Ed25519 keys and R" (docs/RECEIPT.md §2)
             why = ed25519_order.key_problem(pk)
             if why is not None:
                 raise ReceiptRefused(f"{where}.public_key: {_WHY[why]}")
@@ -133,7 +133,7 @@ def _native(alg: str, pk: bytes, msg: bytes, sig: bytes) -> Optional[bool]:
     except ImportError:
         return None
     try:
-        Ed25519PublicKey.from_public_bytes(pk).verify(sig, msg)
+        Ed25519PublicKey.from_public_bytes(pk).verify(sig, msg)   # classe-ok: C146 read_receipt has refused the key
     except (InvalidSignature, ValueError):      # classe-ok: C9 a key it cannot read is a signature it does not accept
         return False
     return True
@@ -176,7 +176,7 @@ def verify_receipt(rec, trusted: Optional[Sequence[str]] = None, year: Optional[
             reasons.append(f"{alg}: the verifiers disagree (this package: {ours}, cryptography: {theirs})")
         elif not ours:
             reasons.append(f"{alg}: signature invalid")
-        r_why = ed25519_order.r_problem(sig) if alg == "Ed25519" else None   # nucleo 0.7.0: an R the equation may pass
+        r_why = ed25519_order.r_problem(sig) if alg == "Ed25519" else None   # nucleo: an R the equation may pass
         if r_why is not None:
             reasons.append(f"{alg}: {_WHY[r_why]}")
     ids = [s["key_id"] for s in rec["signatures"]]
@@ -279,6 +279,8 @@ def keygen(alg: str, folder: str) -> Tuple[str, str]:
     from rigorous_levels._nucleo.files import create_private
     if alg not in SIZES:
         raise ReceiptRefused(f"algorithm: expected one of {sorted(SIZES)}")
+    if not isinstance(folder, str) or not folder.strip():   # "" was the current folder: a seed where nobody looks for it
+        raise ReceiptRefused("folder: expected the path of a folder, not an empty string")
     seed = secrets.token_bytes(32)
     kid = hashlib.sha256(_raw_public(_private(alg, seed))).hexdigest()
     fd, path = create_private(folder, "rl-%s-" % alg.lower(), ".seed")
@@ -293,19 +295,20 @@ def keygen(alg: str, folder: str) -> Tuple[str, str]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m rigorous_levels.receipt", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="python -m rigorous_levels.receipt", description=__doc__.split("\n\n")[0],
+                                 allow_abbrev=False)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    g = sub.add_parser("keygen")
+    g = sub.add_parser("keygen", allow_abbrev=False)
     g.add_argument("alg", choices=sorted(SIZES))
     g.add_argument("folder")
-    s = sub.add_parser("sign")
+    s = sub.add_parser("sign", allow_abbrev=False)
     s.add_argument("record")
-    s.add_argument("--key", action="append", required=True, metavar="ALG=SEEDFILE")
-    s.add_argument("--signed-at")
-    v = sub.add_parser("verify")
+    s.add_argument("--key", action=_More, required=True, metavar="ALG=SEEDFILE")
+    s.add_argument("--signed-at", action=_Once)
+    v = sub.add_parser("verify", allow_abbrev=False)
     v.add_argument("receipt")
-    v.add_argument("--trust", action="append", metavar="KEY_ID")
-    v.add_argument("--year", type=int)
+    v.add_argument("--trust", action=_More, metavar="KEY_ID")
+    v.add_argument("--year", type=int, action=_Once)
     v.add_argument("--recompute", action="store_true")
     a = ap.parse_args(argv)
     try:

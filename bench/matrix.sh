@@ -53,7 +53,7 @@ run_one() {   # venv stack sandbox_state
   local ran; ran="$(grep -E '^Ran ' "$tag.log" | tail -1)"
   echo "$label: rc=$rc | $ran | $summary" | tee -a "$OUT/SUMMARY.txt"
   grep -E "skipped" "$tag.log" | sed -E 's/.*skipped/skipped/' | sort | uniq -c | sort -rn > "$tag.skips"
-  rm -rf "$home" "$fake"
+  rm -rf "${home:?}" "${fake:?}"
 }
 
 for venv in "$@"; do

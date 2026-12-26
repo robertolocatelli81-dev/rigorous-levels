@@ -62,7 +62,7 @@ def main(out):
     doc = {"lines": 16, "centre_within_100_Hz_of_f_the": within_100, "width_le_10_Hz": narrow,
            "max_abs_centre_minus_the_Hz": max(abs(r["centre_minus_the_Hz"]) for r in rows),
            "max_width_Hz": max(r["width_Hz"] for r in rows), "seconds": round(time.time() - t0, 1), "rows": rows}
-    with open(out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=1)
     print(json.dumps({k: v for k, v in doc.items() if k != "rows"}))
 

@@ -48,7 +48,7 @@ def main(out):
     docs = {}
     for label, cases in (("device_regime", device_regime()), ("wide_range", wide_range())):
         docs[label] = one_set(label, cases)
-    with open(out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump({"scqubits": sq.__version__, "sets": docs}, f, indent=1)
     for label, d in docs.items():
         print(label, json.dumps({k: v for k, v in d.items() if k != "rows"}))

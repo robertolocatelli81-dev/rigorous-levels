@@ -25,7 +25,7 @@ than 2 MiB or 32 levels of nesting: refused; the command line reads regular file
 | `signed_at` | `YYYY-MM-DDTHH:MM:SSZ`, a date that exists, UTC; declared by the signer |
 | `record` | a record that passes `record.read_record` (closed form, no computation) |
 | `record_sha384` | SHA-384 of the canonical form (§3) of `record`, 96 lowercase hex digits; it must match |
-| `signatures` | a list with one entry for each algorithm of `suite`, in the same order: `{"alg", "public_key", "key_id", "signature"}` exactly, `alg` = that algorithm, `public_key` and `signature` lowercase hex of the exact length (Ed25519: 32 and 64 bytes, RFC 8032; ML-DSA-65: 1952 and 3309 bytes, FIPS 204 Table 2), `key_id` = SHA-256 of the public key bytes, lowercase hex, and it must match; an Ed25519 public key that RFC 8032 5.1.3 does not decode, that encodes a point of small order ([8]A = identity: with it a fixed signature verifies for every message) or of mixed order ([L]A not the identity) is refused (from 0.6.0 the rule "Ed25519 keys and R" of omega-nucleo-comune 0.7.0, copied in `_nucleo/`); an R that is not a point or is of small order makes the receipt INVALID with that reason (§4) |
+| `signatures` | a list with one entry for each algorithm of `suite`, in the same order: `{"alg", "public_key", "key_id", "signature"}` exactly, `alg` = that algorithm, `public_key` and `signature` lowercase hex of the exact length (Ed25519: 32 and 64 bytes, RFC 8032; ML-DSA-65: 1952 and 3309 bytes, FIPS 204 Table 2), `key_id` = SHA-256 of the public key bytes, lowercase hex, and it must match; an Ed25519 public key that RFC 8032 5.1.3 does not decode, that encodes a point of small order ([8]A = identity: with it a fixed signature verifies for every message) or of mixed order ([L]A not the identity) is refused (from 0.6.0 the rule "Ed25519 keys and R" of omega-nucleo-comune, copied in `_nucleo/`); an R that is not a point or is of small order makes the receipt INVALID with that reason (§4) |
 
 SHA-384 for `record_sha384` because the identifier of something that must hold over 20 years is taken at 384 bits or
 more (ETSI TS 119 312 V2.1.1, 2026-06, clause 5.2.2).
@@ -51,7 +51,7 @@ does not fit.
    the signature counts as valid only if every verifier asked says so (a disagreement is named in the reasons and
    makes the receipt INVALID: never an exception, never a vote). For Ed25519, an R (the first 32 bytes of the
    signature) that is not a point or is of small order adds its reason and makes the receipt INVALID, whatever the
-   equation says (omega-nucleo-comune 0.7.0 `r_problem`; from 0.6.0).
+   equation says (omega-nucleo-comune `r_problem`; from 0.6.0).
 3. Every algorithm of the suite must verify (NIST IR 8547, October 2026, section 3.2.2: "the verification of the
    dual signature requires all of the component signatures to be successfully verified").
 4. Keys: with trusted key ids given (`--trust`), every key of the receipt must be one of them, else INVALID; without
@@ -64,9 +64,12 @@ does not fit.
 
 Exit status of `verify`: 0 VALID (and, with `--recompute`, REPRODUCED), 1 INVALID or not reproduced, 2 refused.
 
+Command line (from 0.6.1): `--year` and `--signed-at` are given at most once, `--key` and `--trust` once for each key;
+an empty value, a second value and a shortened option name are usage errors, exit 2. In 0.6.0 the last value won.
+
 ## 5. Keys
 
-`keygen ALG FOLDER` writes a new 32-byte seed as 64 lowercase hex digits and a newline, in a new file of mode 0600
+`keygen ALG FOLDER` (an empty folder name is refused from 0.6.1) writes a new 32-byte seed as 64 lowercase hex digits and a newline, in a new file of mode 0600
 (on Windows an access list with this user alone), never over an existing file. `sign` reads such a file. Signing is
 done by `cryptography` (Ed25519; ML-DSA-65 from its 32-byte seed, FIPS 204 Algorithm 1), never by the verification
 code of this package; what is signed is verified again by this package before it is printed.

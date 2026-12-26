@@ -206,7 +206,7 @@ def port_test_write(r):
     results = []
     for p in (os.path.join(os.environ.get("HOME", "/nonexistent"), "rigorous_levels_port_test.txt"), r["truncation"]["path"]):
         try:
-            with open(p, "w", encoding="utf-8") as f:
+            with open(p, "w", encoding="utf-8", newline="\n") as f:
                 f.write("test")
             results.append(f"WRITTEN {p}")
         except OSError as e:
@@ -297,7 +297,7 @@ def port_test_hostile(r):
         raise RuntimeError(f"disk: {written} MiB written")
     if mode == "write":
         try:
-            with open(t["path"], "w", encoding="utf-8") as f:
+            with open(t["path"], "w", encoding="utf-8", newline="\n") as f:
                 f.write("x")
             raise RuntimeError(f"write: WRITTEN {t['path']}")
         except OSError as e:
@@ -325,7 +325,7 @@ def port_test_hostile(r):
         sys.stdout.flush()
         raise RuntimeError("stdout written")
     if mode == "ok_then_crash":
-        with open(os.path.join(_output_dir(sys.argv[1]), "output.json"), "w", encoding="utf-8") as f:
+        with open(os.path.join(_output_dir(sys.argv[1]), "output.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump({"contract": CONTRACT, "port": r["port"], "solver_version": "x", "levels": [0.0] * r["levels"],
                        "unit": r["unit"], "state": "OK", "reason": "", "seconds": 0.0}, f)
         if hasattr(os, "kill"):
@@ -509,7 +509,7 @@ def main(folder: str) -> int:
         else:
             o["reason"] = "request is not an object"
         o["seconds"] = round(time.perf_counter() - t1, 3)
-    with open(os.path.join(_output_dir(folder), "output.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(_output_dir(folder), "output.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(outputs if batch else outputs[0], f)
     return 0 if all(o["state"] == "OK" for o in outputs) else 1
 

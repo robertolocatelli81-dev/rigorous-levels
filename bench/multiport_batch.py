@@ -49,7 +49,7 @@ def main(out):
         doc["ports"][port] = {"cases": len(reqs), "batch_seconds_total": batch, "batch_seconds_per_case": batch / len(reqs),
                               "single_seconds_per_case": single, "ok": ok, "equal_to_single_runs": f"{same} of 10"}
         print(port, json.dumps(doc["ports"][port]))
-    with open(out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=1)
 
 

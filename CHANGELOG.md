@@ -3,8 +3,27 @@
 All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2026-11-12 (GitHub release with attested wheel and sdist; on PyPI since 2026-11-14, the same files) and
 0.3.1 on 2026-11-22 (GitHub release with wheel and sdist; on PyPI since the same day, the same files). 0.1.0 and 0.2.0
 were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, the same files). 0.5.0 on 2026-12-10
-(GitHub release; on PyPI the same day, the same files). 0.5.1 on 2026-12-14 (GitHub release; on PyPI). 0.5.2 on 2026-12-20 (GitHub release; on PyPI the same day, the same files). 0.6.0 is dated 2026-12-20; it is released
-when the tag `v0.6.0` has its GitHub release.
+(GitHub release; on PyPI the same day, the same files). 0.5.1 on 2026-12-14 (GitHub release; on PyPI). 0.5.2 on 2026-12-20 (GitHub release; on PyPI the same day, the same files). 0.6.0 on 2026-12-20 (GitHub release;
+on PyPI the same day, the same files). 0.6.1 is dated 2026-12-26; it is released when the tag `v0.6.1` has its GitHub
+release.
+
+## 0.6.1 — 2026-12-26
+
+No interval, record or receipt changes; the command lines refuse what they read in silence.
+
+- **`rigorous_levels.receipt`**: `--year` and `--signed-at` given twice are a usage error (exit 2); in 0.6.0 the last
+  one won, so `verify --year 2036 --year 2026` judged the suite in 2026. An option name cut short (`--yea`) is refused
+  (0.6.0 read it as `--year`). `--key=--` ended in a traceback, exit 1, on Python 3.11. `keygen Ed25519 ""` wrote the
+  seed in the current folder: an empty folder name is refused before a key is made.
+- **`rigorous_levels.record`**: `make --append=--` and `--append " "` are refused; 0.5.0 to 0.6.0 opened a ledger with
+  that name (on Python 3.11 `--append=--` was a traceback).
+- `tests/test_command_line_20261226.py` takes the parsers that `main` builds and tries every option empty, as `--opt=--`,
+  twice and at every shorter length, and checks that nothing is written; a new option must be added to its table.
+- **Common core copied**: omega-nucleo-comune 0.10.0 (tag `v0.10.0`, commit 4794457) in place of 0.7.0. This package
+  verifies no time-stamp token and no RSA key, so it calls none of the functions added since (weak keys of a
+  certificate path, `rsa_key_problem`, `token_time`); `ed25519_order` uses PyNaCl for the subgroup check when installed.
+- The files the sandbox engines and the benches write as text have `\n` line ends on every system.
+- CI: at most 5 of the 8 macOS jobs at a time (`max-parallel`); the Windows jobs end after 120 minutes, as the macOS ones.
 
 ## 0.6.0 — 2026-12-20
 

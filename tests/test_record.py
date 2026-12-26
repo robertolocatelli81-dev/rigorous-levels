@@ -521,7 +521,7 @@ class TestCommandLine(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.d, "other.jsonl")))
         r = self.run_cli("make", spec, "--append", "")                   # an empty path is not "print the record"
         self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
-        self.assertIn("--append: expected a path", r.stderr)             # refused by the option, before any file
+        self.assertIn("--append: expected a value", r.stderr)             # refused by the option, before any file
 
     def test_declared_version_never_breaks_the_output(self):
         """A record whose producer.version is a lone surrogate (valid JSON as an escape) was REPRODUCED and then

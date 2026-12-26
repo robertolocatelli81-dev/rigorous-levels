@@ -531,7 +531,7 @@ def _probe_container(engine: str, image: str) -> Dict[str, object]:
                              f"{r.stderr.decode('utf-8', 'replace').strip()[-200:]}")
     work = tempfile.mkdtemp(prefix="rigorous_levels_probe_")
     try:
-        with open(os.path.join(work, "probe.py"), "w", encoding="utf-8") as f:
+        with open(os.path.join(work, "probe.py"), "w", encoding="utf-8", newline="\n") as f:
             f.write(PROBE_CODE)
         out = os.path.join(work, "output.json")
         open(out, "wb").close()
@@ -626,7 +626,7 @@ def _probe_sandbox_exec() -> Dict[str, object]:
     scratch = tempfile.mkdtemp(prefix="rigorous_levels_sb_")
     try:
         probe = os.path.join(scratch, "probe.py")
-        with open(probe, "w", encoding="utf-8") as f:
+        with open(probe, "w", encoding="utf-8", newline="\n") as f:
             f.write("import os, socket, sys, json\n"
                     "try:\n    socket.create_connection(('127.0.0.1', 9), timeout=1); net = 'open'\n"
                     "except OSError as e:\n    net = type(e).__name__\n"
@@ -638,10 +638,10 @@ def _probe_sandbox_exec() -> Dict[str, object]:
         out = os.path.join(scratch, "out.txt")
         prof = seatbelt_profile(sys.executable, [sys.base_prefix, sys.prefix, scratch], out, scratch)
         pf = os.path.join(scratch, "profile.sb")
-        with open(pf, "w", encoding="utf-8") as f:
+        with open(pf, "w", encoding="utf-8", newline="\n") as f:
             f.write(prof)
         home = _user_homes()[0]
-        with open(out, "w", encoding="utf-8") as fout:
+        with open(out, "w", encoding="utf-8", newline="\n") as fout:
             p = subprocess.run([exe, "-f", pf, os.path.realpath(sys.executable), "-I", "-S", "-B", probe, home],
                                stdin=subprocess.DEVNULL, stdout=fout, stderr=subprocess.PIPE, timeout=120,
                                env={"PATH": "/usr/bin:/bin", "HOME": "/tmp/nohome"})
@@ -671,7 +671,7 @@ def _run_sandbox_exec(work: str, out_path: str, seconds: int, mem_mib: int, site
         prof = seatbelt_profile(python, [sys.base_prefix, os.path.dirname(os.path.dirname(python)), work, scratch,
                                          *site_packages], out_path, scratch)
         pf = os.path.join(scratch, "profile.sb")
-        with open(pf, "w", encoding="utf-8") as f:
+        with open(pf, "w", encoding="utf-8", newline="\n") as f:
             f.write(prof)
         env = dict(SANDBOX_ENV, TMPDIR=scratch, RIGOROUS_LEVELS_OUTPUT_DIR=os.path.dirname(out_path), RIGOROUS_LEVELS_HOST_LIMITS="memory")
         cmd = [exe, "-f", pf, python, "-I", "-S", "-B", os.path.join(work, RUNNER_NAME), work]
@@ -897,7 +897,7 @@ def _probe_appcontainer() -> Dict[str, object]:
         _icacls(scratch, sid_str, "M")
         probe = os.path.join(scratch, "probe.py")
         home = _user_homes()[0]
-        with open(probe, "w", encoding="utf-8") as f:
+        with open(probe, "w", encoding="utf-8", newline="\n") as f:
             f.write("import os, socket, sys, json\n"
                     "try:\n    socket.create_connection(('127.0.0.1', 9), timeout=1); net = 'open'\n"
                     "except OSError as e:\n    net = type(e).__name__\n"
@@ -987,7 +987,7 @@ def _probe_wasm() -> Dict[str, object]:
     exe, folder = _wasm_parts()
     scratch = tempfile.mkdtemp(prefix="rigorous_levels_wasm_")
     try:
-        with open(os.path.join(scratch, "probe.py"), "w", encoding="utf-8") as f:
+        with open(os.path.join(scratch, "probe.py"), "w", encoding="utf-8", newline="\n") as f:
             f.write("import json, os, sys\n"
                     "try:\n    import socket; socket.create_connection(('127.0.0.1', 9), timeout=1); net = 'open'\n"
                     "except Exception as e:\n    net = type(e).__name__\n"
@@ -1087,7 +1087,12 @@ def _copy_run_stderr(src: str, dst: str) -> None:
                          | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_BINARY", 0), 0o666)
         except OSError:
             return                               # a link, a FIFO without reader, a folder: left as it is
-        with os.fdopen(fo, "wb") as out:
+        try:
+            out = os.fdopen(fo, "wb")
+        except BaseException:
+            os.close(fo)
+            raise
+        with out:
             fs = os.fstat(out.fileno())
             if not (stat.S_ISREG(fs.st_mode) and fs.st_nlink == 1
                     and (ld is None or (fs.st_dev, fs.st_ino) == (ld.st_dev, ld.st_ino))):
@@ -1386,7 +1391,7 @@ def remove_tree(path: str) -> None:
                 _remove_tree_fd(path, end)
             else:
                 shutil.rmtree(path, ignore_errors=True)
-        except (OSError, RecursionError, ValueError):
+        except (OSError, RecursionError, ValueError):   # classe-ok: C155 a folder is removed, no JSON is read
             pass
         if not os.path.lexists(path):
             return
@@ -1561,7 +1566,7 @@ def _empty_files(fd: int, end: float) -> List[str]:
     return subs
 
 
-def _run_wasm(work: str, out_path: str, seconds: int, site_packages: List[str], stderr_path: str):
+def _run_wasm(work: str, out_path: str, seconds: int, stderr_path: str):
     facts = probe("wasm")
     # the output file must be writable: WASI pre-opens folders, so the work folder is pre-opened read-only and the
     # output file lives alone in a second, writable folder bound at /work/output.json's parent... WASI cannot bind a
@@ -1680,4 +1685,4 @@ def _run_engine(engine: str, work: str, out_path: str, seconds: int, mem_mib: in
         return _run_appcontainer(work, out_path, seconds, mem_mib, sp, python, stderr_path)
     if python is not None:
         raise OutOfDomain("python: only for the native engines (wasm runs CPython for WASI)")
-    return _run_wasm(work, out_path, seconds, sp, stderr_path)
+    return _run_wasm(work, out_path, seconds, stderr_path)

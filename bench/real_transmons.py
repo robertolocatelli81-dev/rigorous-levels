@@ -59,7 +59,7 @@ def main(out):
         print(json.dumps(rows[-1]), flush=True)
     doc = {"levels_total": total, "levels_guaranteed": guaranteed, "max_width_GHz": max(r["max_width_GHz"] for r in rows),
            "ncut_within_1kHz": {r["device"]: r["smallest_ncut_within_1kHz"] for r in rows}, "seconds": round(time.time() - t0, 1), "rows": rows}
-    with open(out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=1)
     print(json.dumps({k: v for k, v in doc.items() if k != "rows"}))
 

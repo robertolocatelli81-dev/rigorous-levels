@@ -61,7 +61,7 @@ def main(out):
     doc = {"cases": 200, "elements_per_case": len(ELEMENTS), "inside": inside, "outside": outside, "no_bound": no_bound,
            "width_median": statistics.median(widths), "width_max": max(widths), "seconds_median": statistics.median(times),
            "scqubits": sq.__version__, "rows": rows}
-    with open(out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=1)
     print(json.dumps({k: v for k, v in doc.items() if k != "rows"}))
 

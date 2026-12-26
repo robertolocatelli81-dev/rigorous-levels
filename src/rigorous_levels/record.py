@@ -524,7 +524,7 @@ def read_ledger(data: bytes) -> List[Dict]:
 
 # ── command line ────────────────────────────────────────────────────────────
 def _read_file(path: str, limit: int) -> bytes:
-    """A regular file of at most `limit` bytes: omega-nucleo-comune 0.7.0 `read_regular` (a FIFO, a device or a folder
+    """A regular file of at most `limit` bytes: omega-nucleo-comune `read_regular` (a FIFO, a device or a folder
     refused without blocking; a file that grows, shrinks or is rewritten while read refused; read twice)."""
     try:
         return read_regular(path, limit)
@@ -539,7 +539,8 @@ def _writers_lock(ledger: str, wait_s: float = LOCK_SECONDS):
     `make --append` at once read the same last entry and wrote the same idx twice: exit 0 from both and a ledger
     that every later `check` and `--append` refused (2 ledgers of 8 with 6 processes, NEMESIS 2026-12-09)."""
     path = os.path.realpath(ledger) + WRITERS_LOCK
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o600)
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    fd = os.open(path, flags, 0o600)    # classe-ok: C112 the lock file stays empty: nothing in it to keep private
     try:
         deadline = time.monotonic() + wait_s
         while True:
@@ -560,15 +561,28 @@ def _writers_lock(ledger: str, wait_s: float = LOCK_SECONDS):
         os.close(fd)                                        # closing the descriptor releases the lock
 
 
+def _needs_a_value(parser, option_string, values) -> None:
+    """`--append ""` (an unset variable in a script) and `--append=--` (argparse gives [] for it before Python 3.12)."""
+    if values in ([], "--") or isinstance(values, str) and not values.strip():
+        parser.error(f"{option_string}: expected a value, not an empty one")
+
+
 class _Once(argparse.Action):
     """An option given twice, or with an empty value, is refused (argparse would keep the last one in silence)."""
 
     def __call__(self, parser, namespace, values, option_string=None):
         if getattr(namespace, self.dest) is not None:
             parser.error(f"{option_string} given more than once")
-        if values == "":
-            parser.error(f"{option_string}: expected a path, not an empty string")
+        _needs_a_value(parser, option_string, values)
         setattr(namespace, self.dest, values)
+
+
+class _More(argparse.Action):
+    """A repeatable option, each time with a value that is not empty."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        _needs_a_value(parser, option_string, values)
+        setattr(namespace, self.dest, (getattr(namespace, self.dest) or []) + [values])
 
 
 def main(argv=None) -> int:

@@ -91,7 +91,7 @@ def main(out):
     t0 = time.time()
     cases = device_regime()
     doc = {"duffing": duffing(cases), "adapter": adapter(cases), "sphere": sphere(), "seconds": round(time.time() - t0, 1)}
-    with open(out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=1)
     print(json.dumps(doc))
 

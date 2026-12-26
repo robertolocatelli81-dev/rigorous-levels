@@ -67,7 +67,7 @@ def main(out):
            "outside_point_detected": neg_out, "all_guaranteed": all(r["state"] == "GUARANTEED" for r in rows),
            "width_over_spread_median": statistics.median(ratios), "width_over_spread_max": max(ratios),
            "seconds_per_box_median": statistics.median(times), "rows": rows}
-    with open(out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=1)
     print(json.dumps({k: v for k, v in doc.items() if k != "rows"}))
 

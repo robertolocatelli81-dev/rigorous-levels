@@ -51,7 +51,7 @@ def main(out):
             res[f"scqubits_cutoff_{cutoff}_levels"] = [float(x) for x in e]
         rows.append(res)
         print(json.dumps(res))
-    with open(out, "w", encoding="utf-8") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump({"scqubits": sq.__version__, "devices": rows}, f, indent=1)
 
 

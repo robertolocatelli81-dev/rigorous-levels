@@ -319,11 +319,12 @@ class _SandboxTests:
         r = request("test_write", site_packages=sp,
                     truncation={"path": target, "real_home": real_home, "real_home_stop": os.pathsep.join(pieces)})
         diretto = runner_direct(r)                           # check positivo: fuori dalla sandbox scrive
+        self.assertEqual(diretto["state"], "ERROR", diretto)
         self.assertIn(f"WRITTEN {target}", diretto["reason"])
         self.assertTrue(os.path.exists(target))
         os.remove(target)
         if pieces:           # positive control: outside the sandbox the same walk meets what is not a piece
-            self.assertIn('real_home_extra=["', diretto["reason"])
+            self.assertIn('real_home_extra=["', diretto["reason"])   # classe-ok: C115 the state is asserted above
         u = self.run_port(r)
         self.assertEqual(u.state, "ERROR")
         self.assertIn(f"blocked {target}", u.reason)
@@ -366,6 +367,7 @@ class _SandboxTests:
             pid = int(u.reason.split("pid=")[1].split(";")[0].strip())
             self.assertLessEqual(pid, 10, u.reason)
         diretto = runner_direct(r)
+        self.assertEqual(diretto["state"], "ERROR", diretto)
         self.assertGreater(int(diretto["reason"].split("pid=")[1].split(";")[0].strip()), 10, diretto["reason"])
 
     def test_s6_uscita_sporca(self):
@@ -900,9 +902,11 @@ class TestCI20261112Watchdog(unittest.TestCase):
         try:
             os.chmod(d, 0o311)                                               # exists (isdir True), not listable
             r = request("test_write", truncation={"path": os.path.join(d, "x", "y"), "real_home": d})
-            self.assertIn("real_home_visible=False", runner_direct(r)["reason"])
-            os.chmod(d, 0o755)
-            self.assertIn("real_home_visible=True", runner_direct(r)["reason"])   # positive control
+            for mode, word in ((0o311, "False"), (0o755, "True")):                  # 0755: positive control
+                os.chmod(d, mode)
+                direct = runner_direct(r)
+                self.assertEqual(direct["state"], "ERROR", direct)
+                self.assertIn("real_home_visible=" + word, direct["reason"])
         finally:
             os.chmod(d, 0o755)
             shutil.rmtree(d, ignore_errors=True)
@@ -1025,7 +1029,7 @@ class TestNemesis030EngineTrust(unittest.TestCase):
             self.assertEqual(isolation._trusted_exe("podman", os.path.join(d, "podman")), sh)
             try:
                 os.link(sh, os.path.join(d, "docker"))     # hard link: root-owned file in a user folder
-            except OSError:
+            except OSError:    # classe-ok: C9 the test ends here, no value is made
                 return                                      # fs.protected_hardlinks = 1: not possible here
             with self.assertRaises(MP.SandboxMissing) as cm:
                 isolation._trusted_exe("docker", os.path.join(d, "docker"))
@@ -1470,7 +1474,7 @@ class TestWasmChmodNoFollow20261120(unittest.TestCase):
                 plant()
             facts = {"exe": "wasmtime", "folder": d, "version": [3, 12], "numpy": "-"}
             with mock.patch.object(isolation, "probe", return_value=facts), mock.patch.object(isolation, "_run", fake_run):
-                isolation._run_wasm(work, os.path.join(outdir, "output.json"), 1, [], os.path.join(d, "stderr_copy.txt"))
+                isolation._run_wasm(work, os.path.join(outdir, "output.json"), 1, os.path.join(d, "stderr_copy.txt"))
             return (stat.S_IMODE(os.stat(victim).st_mode), stat.S_IMODE(os.stat(vdir).st_mode), modes_during["request"],
                     stat.S_IMODE(os.stat(os.path.join(work, "request.json")).st_mode))
         finally:
@@ -1636,7 +1640,7 @@ class TestWasmHardLinkAndStderr20261120(unittest.TestCase):
             copy = os.path.join(d, "stderr_copy.txt")
             facts = {"exe": "wasmtime", "folder": d, "version": [3, 12], "numpy": "-"}
             with mock.patch.object(isolation, "probe", return_value=facts), mock.patch.object(isolation, "_run", fake_run):
-                isolation._run_wasm(work, os.path.join(outdir, "output.json"), 1, [], copy)
+                isolation._run_wasm(work, os.path.join(outdir, "output.json"), 1, copy)
             with open(copy, "rb") as f:
                 copied = f.read()
             return (stat.S_IMODE(os.stat(victim).st_mode), stat.S_IMODE(os.stat(os.path.join(work, "request.json")).st_mode), copied)
@@ -3063,12 +3067,12 @@ class TestIcaclsFullPath20261217(unittest.TestCase):
         from rigorous_levels import isolation
         seen = []
         done = subprocess.CompletedProcess([], 0, b"", b"")
-        with mock.patch.object(isolation.subprocess, "run", lambda argv, **kw: seen.append(argv) or done), \
+        with mock.patch.object(isolation.subprocess, "run", lambda *a, **kw: seen.append(a[0]) or done), \
                 mock.patch.object(isolation, "_icacls_exe", return_value="SYS-icacls"):
             isolation._icacls(os.getcwd(), "S-1-15-2-1", "RX")
         self.assertEqual([a[0] for a in seen], ["SYS-icacls"])
         refused = subprocess.CompletedProcess([], 5, b"", b"denied")
-        with mock.patch.object(isolation.subprocess, "run", lambda argv, **kw: refused), \
+        with mock.patch.object(isolation.subprocess, "run", lambda *a, **kw: refused), \
                 mock.patch.object(isolation, "_icacls_exe", return_value="SYS-icacls"), \
                 self.assertRaises(isolation.SandboxMissing):
             isolation._icacls(os.getcwd(), "S-1-15-2-1", "RX")

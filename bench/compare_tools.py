@@ -70,7 +70,7 @@ def main(out):
     rows.append({"quantity": "RbCs molecule, sector 2M_F = 12, 1 level, L = 3", "guaranteed_s": med(lambda: guaranteed_molecule_levels(m, 12, 1, 1e-11, L_initial=3, L_limit=3), 3)})
     doc = {"machine": platform.platform(), "python": sys.version.split()[0], "numpy": np.__version__,
            "scqubits": getattr(sq, "__version__", None), "repeat": REPEAT, "rows": rows}
-    with open(out, "w", encoding="utf-8") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(doc, fh, indent=1)
     for row in rows:
         print(json.dumps(row))
