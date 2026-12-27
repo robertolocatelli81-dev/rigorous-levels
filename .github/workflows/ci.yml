@@ -92,13 +92,13 @@ jobs:
           python -B -m unittest discover -s tests -t tests -p "test_*.py" > "$RUNNER_TEMP/discover.log" 2>&1 || { tail -40 "$RUNNER_TEMP/discover.log"; exit 1; }
           echo "unittest discover: OK"
 
-  # ── Linux ARM64: bwrap + docker (podman is installed too), Python 3.12 and 3.14 ──
+  # ── Linux ARM64: bwrap + docker (podman is installed too), Python 3.10 to 3.14 ──
   linux-arm:
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12", "3.14"]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -136,10 +136,14 @@ jobs:
     timeout-minutes: 120   # a hung job ends here, not after GitHub's 6 hours
     strategy:
       fail-fast: false
-      max-parallel: 5   # at most 5 of the 8 macOS jobs at a time
+      max-parallel: 5   # at most 5 of the 11 macOS jobs at a time
       matrix:
         os: [macos-latest, macos-15, macos-15-intel, macos-26-intel]
         python: ["3.12", "3.14"]
+        include:   # the other versions of Python, on the newest macOS
+          - {os: macos-latest, python: "3.10"}
+          - {os: macos-latest, python: "3.11"}
+          - {os: macos-latest, python: "3.13"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -205,7 +209,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12", "3.14"]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

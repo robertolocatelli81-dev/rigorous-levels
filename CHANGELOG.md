@@ -25,7 +25,8 @@ No interval, record or receipt changes; the command lines refuse what they read 
   verifies no time-stamp token and no RSA key, so it calls none of the functions added since (weak keys of a
   certificate path, `rsa_key_problem`, `token_time`); `ed25519_order` uses PyNaCl for the subgroup check when installed.
 - The files the sandbox engines and the benches write as text have `\n` line ends on every system.
-- CI: at most 5 of the 8 macOS jobs at a time (`max-parallel`); the Windows jobs end after 120 minutes, as the macOS ones.
+- CI: Python 3.10, 3.11 and 3.13 also on Windows, Linux ARM64 and macOS, which ran 3.12 and 3.14 alone.
+- CI: at most 5 of the 11 macOS jobs at a time (`max-parallel`); the Windows jobs end after 120 minutes, as the macOS ones.
   The CI also runs every Thursday without a push.
 
 ## 0.6.0 — 2026-12-20
