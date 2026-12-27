@@ -24,6 +24,12 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.25207188
     description: "Version 0.5.1"
+  - type: doi
+    value: 10.5281/zenodo.25454590
+    description: "Version 0.5.2"
+  - type: doi
+    value: 10.5281/zenodo.25461856
+    description: "Version 0.6.0"
 license: Apache-2.0
 authors:
   - family-names: Locatelli

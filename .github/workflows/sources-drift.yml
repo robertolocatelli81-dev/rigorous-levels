@@ -1,4 +1,4 @@
-# Where the sources this work has pinned (SOURCES.json: releases, commits, IETF drafts, PyPI versions) stand today.
+# Where the sources this work has pinned (SOURCES.json: two releases, one PyPI version, one commit) stand today.
 # A source that moved turns this job red and the log names it, old -> new. It changes nothing: updating a pin is a
 # reviewed change of its own. The checker is fonti.py of omega-nucleo-comune (README "Sources that move").
 name: sources-drift
