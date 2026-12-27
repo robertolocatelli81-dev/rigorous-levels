@@ -23,6 +23,13 @@
       "why": "the common core copied in src/rigorous_levels/_nucleo/"
     },
     {
+      "id": "pq-scitt",
+      "kind": "github-release",
+      "ref": "robertolocatelli81-dev/pq-scitt",
+      "pinned": "v0.5.0",
+      "why": "the ledger and signature checks of tests/test_record.py (requirements/ci.txt)"
+    },
+    {
       "id": "omega-nucleo-fonti",
       "kind": "github-commit",
       "ref": "robertolocatelli81-dev/omega-nucleo-comune@main:fonti.py",

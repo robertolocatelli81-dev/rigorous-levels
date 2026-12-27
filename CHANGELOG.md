@@ -4,10 +4,10 @@ All dates are from the author's system clock (Europe/Rome). Releases: 0.3.0 on 2
 0.3.1 on 2026-11-22 (GitHub release with wheel and sdist; on PyPI since the same day, the same files). 0.1.0 and 0.2.0
 were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, the same files). 0.5.0 on 2026-12-10
 (GitHub release; on PyPI the same day, the same files). 0.5.1 on 2026-12-14 (GitHub release; on PyPI). 0.5.2 on 2026-12-20 (GitHub release; on PyPI the same day, the same files). 0.6.0 on 2026-12-20 (GitHub release;
-on PyPI the same day, the same files). 0.6.1 is dated 2026-12-27; it is released when the tag `v0.6.1` has its GitHub
+on PyPI the same day, the same files). 0.6.1 is dated 2026-12-28; it is released when the tag `v0.6.1` has its GitHub
 release.
 
-## 0.6.1 — 2026-12-27
+## 0.6.1 — 2026-12-28
 
 No interval, record or receipt changes; the command lines refuse what they read in silence.
 
@@ -17,9 +17,9 @@ No interval, record or receipt changes; the command lines refuse what they read 
   seed in the current folder: an empty folder name is refused before a key is made.
 - **`rigorous_levels.record`**: `make --append=--` and `--append " "` are refused; 0.5.0 to 0.6.0 opened a ledger with
   that name (on Python 3.11 `--append=--` was a traceback).
-- **CI**: every week, and when `SOURCES.json` changes, the job `sources-drift` compares three of the pins of the CI and of
-  the package (gitleaks, ruff, the copied omega-nucleo-comune) with what their authors publish, and turns red when one has
-  moved or cannot be read. The versions pinned in `requirements/` are not among them: they are updated by hand.
+- **CI**: every week, and when `SOURCES.json` changes, the job `sources-drift` compares four of the pins of the CI and of
+  the package (gitleaks, ruff, pq-scitt, the copied omega-nucleo-comune) with what their authors publish, and turns red when one has
+  moved or cannot be read. The other versions pinned in `requirements/` are not among them: they are updated by hand.
   ruff is 0.17.8 (was 0.15.12).
 - `tests/test_command_line_20261226.py` takes the parsers that `main` builds and tries every option empty, as `--opt=--`,
   twice and at every shorter length, and checks that nothing is written; a new option must be added to its table.
@@ -29,7 +29,7 @@ No interval, record or receipt changes; the command lines refuse what they read 
 - The files the sandbox engines and the benches write as text have `\n` line ends on every system.
 - CI: Python 3.10, 3.11 and 3.13 also on Windows, Linux ARM64 and macOS (there on `macos-latest`, ARM64; macOS 15 and the
   Intel runners stay at 3.12 and 3.14), which ran 3.12 and 3.14 alone. New: Windows on Arm, Python 3.12 to 3.14
-  (numpy, scipy and qutip have no wheels there before 3.12); cryptography in the tests is 51.0.1 (was 50.0.1).
+  (numpy, scipy and qutip have no wheels there before 3.12); cryptography in the tests is 51.0.1 (was 50.0.1) and pq-scitt 0.5.0 (was 0.2.1).
 - CI: at most 5 of the 11 macOS jobs at a time (`max-parallel`); the Windows jobs end after 120 minutes, as the macOS ones.
   The CI also runs every Thursday without a push.
 
