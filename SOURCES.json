@@ -1,0 +1,33 @@
+{
+  "format": "omega-sources/1",
+  "sources": [
+    {
+      "id": "gitleaks",
+      "kind": "github-release",
+      "ref": "gitleaks/gitleaks",
+      "pinned": "v8.30.1",
+      "why": "secret scan of every push (.github/workflows/ci.yml, release binary and checksum pinned)"
+    },
+    {
+      "id": "ruff",
+      "kind": "pypi",
+      "ref": "ruff",
+      "pinned": "0.17.8",
+      "why": "static check of every push (.github/workflows/ci.yml)"
+    },
+    {
+      "id": "omega-nucleo-comune",
+      "kind": "github-release",
+      "ref": "robertolocatelli81-dev/omega-nucleo-comune",
+      "pinned": "v0.10.0",
+      "why": "the common core copied in src/rigorous_levels/_nucleo/"
+    },
+    {
+      "id": "omega-nucleo-fonti",
+      "kind": "github-commit",
+      "ref": "robertolocatelli81-dev/omega-nucleo-comune@main:fonti.py",
+      "pinned": "3a7df4c2342df09924bbeb16306a82e8c337def3",
+      "why": "this check itself (.github/workflows/sources-drift.yml checks out fonti.py)"
+    }
+  ]
+}

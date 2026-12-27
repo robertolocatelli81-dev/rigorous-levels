@@ -17,6 +17,8 @@ No interval, record or receipt changes; the command lines refuse what they read 
   seed in the current folder: an empty folder name is refused before a key is made.
 - **`rigorous_levels.record`**: `make --append=--` and `--append " "` are refused; 0.5.0 to 0.6.0 opened a ledger with
   that name (on Python 3.11 `--append=--` was a traceback).
+- **CI**: every week, and when `SOURCES.json` changes, the job `sources-drift` compares what the CI and the package pin (gitleaks,
+  ruff, omega-nucleo-comune) with what their authors publish, and turns red when one has moved. ruff is 0.17.8 (was 0.15.12).
 - `tests/test_command_line_20261226.py` takes the parsers that `main` builds and tries every option empty, as `--opt=--`,
   twice and at every shorter length, and checks that nothing is written; a new option must be added to its table.
 - **Common core copied**: omega-nucleo-comune 0.10.0 (tag `v0.10.0`, commit 4794457) in place of 0.7.0. This package
