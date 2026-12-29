@@ -2,7 +2,7 @@
 # Copyright 2026 Roberto Locatelli
 """`rigorous_levels.check(scqubits_obj)` at ncut = 30 on the two 200-transmon sets of bench/readme_numbers.py (README
 "Measurements"): the device regime (E_C ~ U(0.05, 1), E_J/E_C = 10^U(0, 3), seed 20261108) and the wide range
-(E_C = 1, E_J/E_C = 10^U(−1, 6), seed 7, where scqubits at ncut 30 is wrong in 65 cases): the guaranteed verdict
+(E_C = 1, E_J/E_C = 10^U(−1, 6), seed 7): the guaranteed verdict
 against the adapter's doubling rule and against the truth.
 
     python bench/check_200.py OUT.json        # needs rigorous_levels[scqubits]

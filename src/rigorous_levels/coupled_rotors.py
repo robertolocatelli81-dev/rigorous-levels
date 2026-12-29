@@ -181,7 +181,8 @@ def _attempt(fl, r1, r2, g: Fraction, k: int, width: Fraction, N1: int, N2: int,
 
             def ball(v):
                 return fl.arb(fl.fmpq(v.numerator, v.denominator))
-            c = _count_below_banded(fl, [ball(d) for d in diag], {ij: ball(b) for ij, b in off.items()}, band, ball(sigma))
+            c = _count_below_banded(fl, [ball(d) for d in diag], {ij: ball(b) for ij, b in off.items()}, band, ball(sigma),
+                                    check)
             prec *= 2
     finally:
         fl.ctx.prec = old

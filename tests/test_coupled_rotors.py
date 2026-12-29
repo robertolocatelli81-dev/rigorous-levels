@@ -136,6 +136,26 @@ class TestTwoRotors(unittest.TestCase):
         with self.assertRaisesRegex(OutOfDomain, "no charge basis"):
             guaranteed_two_rotor_levels(Rotor.transmon(1.0, 1e7), B, 0.0)
 
+    def test_deadline_is_looked_at_inside_the_count(self):
+        """One count of a wide block can last minutes (cos 24φ, deadline 120 s: back after 404 s): every row looks."""
+        import flint
+        from rigorous_levels.hyperfine_molecule import _count_below_banded
+        rows = []
+
+        def stop():
+            rows.append(1)
+            if len(rows) == 3:
+                raise DeadlineExceeded("stop")
+        with self.assertRaises(DeadlineExceeded):
+            _count_below_banded(flint, [flint.arb(i) for i in range(9)], {}, 1, flint.arb(4), stop)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(_count_below_banded(flint, [flint.arb(i) for i in range(9)], {}, 1, flint.arb(3.5)), 4)
+        given = []
+        real = CR._count_below_banded
+        with mock.patch.object(CR, "_count_below_banded", lambda *a: given.append(a[5:]) or real(*a)):
+            guaranteed_two_rotor_levels(A, B, 0.02, 4, deadline=600)
+        self.assertTrue(given and all(len(g) == 1 and callable(g[0]) for g in given), given)
+
     def test_bound_outside_the_box(self):
         """_outside ≤ the diagonal at every integer site with |n_r| > N, and not lower than its minimum by more than E_Cs
         (the distance of a real minimum in n_s from an integer one); None only when the vertex is beyond the cut."""

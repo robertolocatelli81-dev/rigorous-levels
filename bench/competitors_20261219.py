@@ -8,7 +8,7 @@ Sets (the generators of bench/readme_numbers.py, same seeds): device regime (E_C
 n_g ~ U(0, 1)) and wide range (E_C = 1, E_J/E_C = 10^U(-1, 6)); H = 4E_C(n - n_g)^2 - E_J cos(phi), 6 levels.
 Truth: mpmath at 50 digits on a basis larger than any here (readme_numbers.reference); it is not proven, so every
 truth must also lie inside our guaranteed intervals (checked, a failure stops the run).
-Solvers, each at the fixed charge cut NCUT = 30 a user would pick (absent ones are listed, not run): scqubits
+Solvers, each at the fixed charge cut NCUT = 30 chosen here (absent ones are listed, not run): scqubits
 Transmon, QuTiP Qobj.eigenenergies, numpy eigvalsh, mpmath eigsy at 30 digits, python-flint acb_mat.eig "rump" (an
 enclosure of the eigenvalues of the TRUNCATED matrix), and ours: the float solver `spectrum` (declared error), and
 `guaranteed_levels` with method "bisect" (default) and "predicted".

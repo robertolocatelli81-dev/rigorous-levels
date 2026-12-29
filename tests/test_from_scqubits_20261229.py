@@ -116,6 +116,23 @@ class TestFromScqubits(unittest.TestCase):
         with self.assertRaisesRegex(InputRejected, "is not EJmax"):
             guaranteed_from_scqubits(q, 3)
 
+    def test_values_altered_by_hand_are_refused_not_crashes(self):
+        """The object is read when it is given: a value set by hand after its creation is used, or refused."""
+        q = transmon()
+        q.EJ, q.EC, q.ng = 22.0, 0.21, -0.37
+        hand = guaranteed_levels(Rotor.transmon(0.21, 22.0, -0.37), 4)
+        self.assertTrue(meet(guaranteed_from_scqubits(q, 4).intervals, hand))
+        for name, value in (("EJ", "15.0"), ("EJ", None), ("EJ", [15.0]), ("EJ", float("nan")), ("EC", -0.3), ("ng", float("inf")),
+                            ("ncut", 30.7), ("ncut", True)):
+            q = transmon()
+            setattr(q, name, value)
+            with self.assertRaises(InputRejected, msg=(name, value)):
+                guaranteed_from_scqubits(q, 4)
+        t = sq.TunableTransmon(EJmax=20.0, EC=0.3, d=0.1, flux=0.2, ng=0.0, ncut=30)
+        t.d = 1e200                                   # scqubits' own EJ raises OverflowError
+        with self.assertRaises(InputRejected):
+            guaranteed_from_scqubits(t, 4)
+
     def test_transmon_and_oscillator(self):
         q, o = transmon(20.0, 0.25, dim=16), sq.Oscillator(E_osc=6.0, truncated_dim=14)
         hand = guaranteed_coupled_levels(Rotor.transmon(0.25, 20.0), 6.0, 0.12, 5, 1e-9)

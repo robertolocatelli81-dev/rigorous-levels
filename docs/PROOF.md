@@ -111,6 +111,17 @@ direction c of the matrix has Σ cᵢuᵢ ≠ 0, else its form would vanish), so
 where q < 0 the spectral projection onto (x, σ) is injective (q(u) ≥ 0 if the projection of u is 0), so H has at least r
 eigenvalues in (x, σ). At most p lie below σ, hence at most p − r are ≤ x: **if neg(Q(x)) ≥ p − j then λ_j(H) > x.**
 
+**The guard x < σ.** The code tests a lower bound only at x < σ, as the proof asks. With this search order the guard
+changes no result (it is kept). The search for level 0 starts below its Rayleigh quotient and ends only with
+neg(Q(x₀)) = p at some x₀ < σ. Write a(u) = Σ_{λ<σ} (σ − λ)|⟨v_λ, u⟩|² and b(u) = Σ_{λ>σ} (λ − σ)|⟨v_λ, u⟩|². In q_{x₀}(u) < 0 the
+negative terms are at most (σ − x₀)a(u) and the positive ones at least (σ − x₀)b(u), so b(u) < a(u) on the whole span; then for
+x > σ, q_x(u) ≥ (x − σ)(a(u) − b(u)) > 0, and q_σ(u) ≥ 0: Q(x) has no negative eigenvalue and no count passes. Before that
+end, a count at x ≥ σ could pass for level 0 only with q_x < 0 on the whole span; the same comparison with x in the place of
+σ puts every Rayleigh quotient of the span below x, and the search tries only x below the Rayleigh quotient of u₁.
+(Measured on 2026-12-29: 3802 calls on exact diagonal operators with good, noisy, mixed and random vectors, 394 of them
+with an upper end above σ: the same output with and without the guard; a count asked for one direction less gives another
+output in 1756 and a false interval in 565.)
+
 Nothing is asked of the u's: not orthogonal, not normalised, not close to eigenvectors, not independent. If they are
 within ε of eigenvectors, both bounds are within O(ε²) of the levels; if they are bad, neg falls short and the interval
 is wide or there is none (tests: noise, a level left out, repeated, random and zero vectors). There is no separate

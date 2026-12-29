@@ -86,8 +86,8 @@ def enclose(fl, U: np.ndarray, HU: np.ndarray, S: int, sigma: Fraction, k: int, 
     def proven(x: Fraction, j: int, up: bool) -> bool:         # up: λ_j < x; else λ_j > x
         if check is not None:
             check()
-        if not up and not x < sigma:
-            return False
+        if not up and not x < sigma:          # the lower bound is proven only below σ. No call gets here with x ≥ σ and
+            return False                      # a count that would pass (PROOF.md, "The guard x < σ"): kept all the same
         c = above(x) if up else below(x)
         return c is not None and c >= (j + 1 if up else p - j)
 

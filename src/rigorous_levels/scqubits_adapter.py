@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Roberto Locatelli
-"""rigorous_levels/scqubits_adapter.py — scqubits as an optional engine, with the convergence warning scqubits does not give.
+"""rigorous_levels/scqubits_adapter.py — scqubits as an optional engine, with a convergence check of the cut.
 
 scqubits (BSD-3, https://scqubits.readthedocs.io) diagonalizes the transmon on a charge basis truncated at the `ncut`
-chosen by the user; its documentation leaves the convergence check to the user. With ncut = 30 it is wrong without a
-warning beyond E_J/E_C ≈ 7700 (measured 2026-11-07). Here:
+chosen by the user; its documentation leaves the convergence check to the user. Here:
 
   - `available()`: lazy import; if scqubits is missing it says so, and every computation raises `ScqubitsMissing`
     with the reason.
@@ -262,8 +261,9 @@ def _rotor_of(q) -> Tuple[Rotor, Fraction, int]:
     if type(q).__name__ == "TunableTransmon":
         r, delta = _tunable_rotor(q)
     else:
-        r, delta = Rotor.transmon(float(q.EC), float(q.EJ), n_g=float(q.ng)), Fraction(0)
-    return r, delta, int(q.ncut)
+        ec, ej, ng = (_finite_real(getattr(q, a), a) for a in ("EC", "EJ", "ng"))
+        r, delta = Rotor.transmon(ec, ej, n_g=ng), Fraction(0)
+    return r, delta, _integer(q.ncut, "ncut", 1)
 
 
 def _widened(iv, delta: Fraction, width: float):
@@ -352,6 +352,20 @@ def _hilbert_space(hs, k: int, width: float, deadline):
     return kind, _widened(iv, delta, width), norm, n
 
 
+def _overflow_is_a_refusal(fn):
+    """An OverflowError (scqubits' own EJ property with d = 1e200, a float conversion) is InputRejected, never a crash."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except OverflowError as e:
+            raise InputRejected(f"a value of the object is beyond the float64 range ({e})") from None
+    return wrapper
+
+
+@_overflow_is_a_refusal
 def guaranteed_from_scqubits(qubit, k: int = 6, width: float = 1e-10, *, tolerance: Optional[float] = None,
                              deadline: Optional[float] = None) -> ScqubitsCheck:
     """One line from an object the user already has → guaranteed intervals of ITS H without truncation (same

@@ -2,8 +2,8 @@
 # Copyright 2026 Roberto Locatelli
 """bench/speed_lehmann_20261229.py — the three methods of guaranteed_levels and scqubits on the same seeded transmons:
 200 with E_J/E_C from 1 to 1e5 and 200 of the device regime (E_J/E_C 20 to 100), 6 levels, width 1e-12, and a sweep of
-1000 values of n_g. Counted: GUARANTEED results, pairs of enclosures without a common point (must be 0), scqubits' levels
-(ncut 30) farther than 1e-6 from the interval. Positive control: an enclosure moved by 1e-11 must have no common point."""
+1000 values of n_g. Counted: GUARANTEED results and pairs of enclosures without a common point (must be 0); scqubits
+(ncut 30) is only timed. Positive control: an enclosure moved by 1e-11 must have no common point."""
 import platform
 import statistics
 import time
@@ -45,7 +45,7 @@ def main():
     for title, lo, hi in (("E_J/E_C 1 to 1e5", 0.0, 5.0), ("E_J/E_C 20 to 100", np.log10(20), 2.0)):
         T = {m: [] for m in (*METHODS, "scqubits")}
         guaranteed = {m: 0 for m in METHODS}
-        apart = seen = wrong = 0
+        apart = seen = 0
         for _ in range(200):
             ej, ng = float(10 ** rng.uniform(lo, hi)), float(rng.uniform(0, 0.5))
             r = Rotor.transmon(1.0, ej, ng)
@@ -58,13 +58,9 @@ def main():
             apart += not meet(a, b)
             seen += not meet(a, replace(b, low=tuple(x + move for x in b.low), high=tuple(x + move for x in b.high)))
             if sq:
-                e, t = timed(lambda: sq.Transmon(EJ=ej, EC=1.0, ng=ng, ncut=30, truncated_dim=6).eigenvals(6))
-                T["scqubits"].append(t)
-                wrong += any(max(float(l) - x, x - float(h)) > 1e-6 for l, h, x in zip(b.low, b.high, e))
+                T["scqubits"].append(timed(lambda: sq.Transmon(EJ=ej, EC=1.0, ng=ng, ncut=30, truncated_dim=6).eigenvals(6))[1])
         print(f"{title}: 200 transmons, 6 levels, width 1e-12")
         print(f"  GUARANTEED {guaranteed}; bisect and lehmann without a common point: {apart}; positive control seen: {seen} of 200")
-        if sq:
-            print(f"  scqubits ncut 30 with a level off by more than 1e-6: {wrong} of 200")
         for m, t in T.items():
             if t:
                 line(m, t)

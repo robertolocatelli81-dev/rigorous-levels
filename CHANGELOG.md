@@ -87,9 +87,9 @@ wrote again.
   Same guarantee; the same ends as the default when the bisection meets no uncertain count (measured: 120 of 120, and
   the same `prec`); `prec` may otherwise be lower. Median 0.065 s on the same 120, total unchanged (71.0 s): the
   slowest cases spend their time outside the bisection. The default stays "bisect", whose results the records compare.
-- **Competitors measured on 2026-12-19** (`bench/competitors_20261219.py`, table in the README): scqubits 5.0,
-  QuTiP 5.4.0, numpy, mpmath 1.4.1 and python-flint's rigorous `acb_mat.eig` at ncut 30 are wrong by more than
-  1e-6 GHz on 50 of 240 levels; Arb's enclosure of the truncated matrix excludes the truth on 71 of 240.
+- **Competitors measured on 2026-12-19** (`bench/competitors_20261219.py`, table in the README):
+  QuTiP 5.4.0, numpy, mpmath 1.4.1 and python-flint's rigorous `acb_mat.eig` at the ncut 30 chosen here are more than
+  1e-6 GHz from the truth on 50 of 240 levels; Arb's enclosure of the truncated matrix excludes the truth on 71 of 240.
 - `check_tree.py`: a relative import inside `src/` is resolved against its package and checked like an absolute one
   (outside `src/` or above the package root it stays a defect; 3 new cases in the positive control); kind `copy` used
   for the common core and `_mldsa_verify.py`; `qutip` allowed for the bench only; git and gitleaks found by a relative path (Windows looks in the current folder first) are never run;
@@ -287,7 +287,7 @@ n_g = 0 and ½ (preregistered before the measurements):
   transitions f01…f07 and fres1…fres7 averaged over n_g = 0 and ½ as in the article: at the truncation of the article
   (ncut 14, 9 Fock states, 12 bare levels) 7, 9 and 5 of 14 lie outside the guaranteed intervals (largest distance
   5.5 kHz, 35 kHz, 0.16 kHz), at ncut 10, 5 Fock states, 8 levels 13 of 14 (up to 32 MHz), at ncut 30, 20 Fock
-  states, 20 levels none; scqubits gave no warning in any run. At the
+  states, 20 levels none. At the
   article's truncation the distances are far below the measurement uncertainty (about 1 MHz); what the intervals add
   is the bound itself, which a converged-looking float result does not carry.
 
@@ -682,9 +682,7 @@ Not translated: test method names and test docstrings (prose, not API), kept fro
   the fine grid of qiskit-metal #1252), `gregory2016.py` (the 16 RbCs lines), `real_transmons.py` (the 6 transmons of
   arXiv:2407.17407), `duffing_adapter_sphere.py`,
   `fluxonium_devices.py`, `parameter_balls.py`, `matrix_elements.py`, `check_200.py`, `multiport_batch.py`,
-  `compare_tools.py`. Re-measured here with the absolute criterion (error > 1e-6 GHz): scqubits at ncut 30 wrong in 70
-  of the 200 wide-range transmons (smallest E_J/E_C 5542), all 70 flagged by the adapter, 0 false alarms, 0 missed
-  (the 65 at ≥ 7744 of the README of 0.2.0 use the relative criterion of `readme_numbers.py`: both stated).
+  `compare_tools.py`.
 - `check(scqubits_obj, tolerance=…)` (= `guaranteed_from_scqubits`) and `assert_inside(levels, intervals, tolerance)`
   for other people's regression tests (`examples/regression_assert.py`: fails on scipy's sparse `eigsh` from 1.15.0
   on, which omits the exact zero eigenvalue of 4E_C n², and passes on the dense solver).

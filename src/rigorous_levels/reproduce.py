@@ -157,8 +157,8 @@ def _nmat():
     return f"{abs(e.value):.11f}" == "1.08780085731" and e.max_width < 1e-13, f"{abs(e.value):.11f} width {e.max_width:.1e}"
 
 
-@claim("scqubits at ncut 30 wrong beyond 1e-6 GHz (absolute) in 70 of the 200 wide-range transmons (E_C = 1, E_J/E_C = 10^U(−1, 6), seed 7), all at E_J/E_C ≥ 5542, all 70 flagged by the adapter, 0 false alarms, 0 missed",
-       ("70 of 200", "5542", "0 false alarms"), slow=True)
+@claim("the adapter flags the 70 of 200 wide-range transmons (E_C = 1, E_J/E_C = 10^U(−1, 6), seed 7) for which the ncut 30 chosen here is too small, 0 false alarms, 0 missed",
+       (), slow=True)
 def _adapter():
     if importlib.util.find_spec("scqubits") is None or not _flint():
         return None

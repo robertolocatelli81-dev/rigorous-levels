@@ -353,14 +353,16 @@ def _float_of(t: Terms) -> float:
     return math.fsum(float(c) * math.sqrt(float(q)) for c, q in t)
 
 
-def _count_below_banded(fl, diag, off: Dict[Tuple[int, int], object], w: int, x) -> Optional[int]:
+def _count_below_banded(fl, diag, off: Dict[Tuple[int, int], object], w: int, x, check=None) -> Optional[int]:
     """Eigenvalues < x of the symmetric matrix (diag, off[(i,j)] for j < i, |i−j| ≤ w) by LDLᵀ in Arb; None if a
-    pivot is uncertain."""
+    pivot is uncertain. `check`, if given, is called at every row (the deadline)."""
     n = len(diag)
     D: List = []
     L: List[Dict[int, object]] = []
     neg = 0
     for i in range(n):
+        if check is not None:
+            check()
         Li: Dict[int, object] = {}
         for j in range(max(0, i - w), i):
             s = off.get((i, j))

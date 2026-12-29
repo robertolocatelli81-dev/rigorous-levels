@@ -181,12 +181,12 @@ class TestLehmann(unittest.TestCase):
 
     def test_inertia_of_integer_matrices(self):
         from rigorous_levels._lehmann import negatives
-        b = 2 ** 200
+        b, before = 2 ** 200, flint.ctx.prec        # another test file may have left it at 128
         self.assertEqual(negatives(flint, [[b, b], [b, b - 1]]), 1)         # decided only above 200 bits
         self.assertEqual(negatives(flint, [[b, b], [b, b + 1]]), 0)
         self.assertEqual(negatives(flint, [[-3, 1], [1, -3]]), 2)
         self.assertIsNone(negatives(flint, [[1, 1], [1, 1]]))               # singular: no certain sign, no count
-        self.assertEqual(flint.ctx.prec, 53)
+        self.assertEqual(flint.ctx.prec, before)
 
     def test_extreme_scales(self):
         for ec, ej in ((1e-12, 1e-10), (1e6, 1e7), (1.0, 1e6), (1.0, 1e-300), (5e-324, 0.0), (1e300, 1e300)):
