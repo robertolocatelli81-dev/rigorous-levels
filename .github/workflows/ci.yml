@@ -136,14 +136,12 @@ jobs:
     timeout-minutes: 120   # a hung job ends here, not after GitHub's 6 hours
     strategy:
       fail-fast: false
-      max-parallel: 5   # at most 5 of the 11 macOS jobs at a time
       matrix:
-        os: [macos-latest, macos-15, macos-15-intel, macos-26-intel]
-        python: ["3.12", "3.14"]
-        include:   # the other versions of Python, on the newest macOS
+        include:   # the oldest and the newest Python; the author runs 3.10 to 3.14 on a Mac before a release
           - {os: macos-latest, python: "3.10"}
-          - {os: macos-latest, python: "3.11"}
-          - {os: macos-latest, python: "3.13"}
+          - {os: macos-latest, python: "3.14"}
+          - {os: macos-15-intel, python: "3.12"}
+          - {os: macos-26-intel, python: "3.14"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -7,6 +7,11 @@ were never released. 0.4.0 on 2026-12-08 (GitHub release; on PyPI the same day, 
 on PyPI the same day, the same files). 0.6.1 is dated 2026-12-28; it is released when the tag `v0.6.1` has its GitHub
 release.
 
+## Unreleased
+
+- CI: four macOS jobs instead of eleven: ARM64 with Python 3.10 and 3.14, macOS 15 on Intel with 3.12, macOS 26 on Intel with 3.14; the author runs
+  3.10 to 3.14 on a Mac before a release. Linux and Windows are unchanged.
+
 ## 0.6.1 — 2026-12-28
 
 No interval, record or receipt changes; the command lines refuse what they read in silence.

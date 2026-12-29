@@ -435,7 +435,9 @@ bwrap/podman/docker engines, Linux ARM64, macOS, Windows, free-threaded 3.14t): 
 (branch dev-0.3, 2026-11-12), 16 of 16 jobs green (364 tests on Linux x86-64, 354 on macOS and Windows, 322 on Linux
 ARM64, 100 on 3.14t).
 Run 48002091089 on commit 4dfa57a (0.4.0, 2026-12-08): all 16 jobs green. Since 0.5.0 also macOS 15 on ARM64, and macOS
-15 and 26 on Intel: run 48447613162 on commit 6991560 (2026-12-10), all 22 jobs green.
+15 and 26 on Intel: run 48447613162 on commit 6991560 (2026-12-10), all 22 jobs green. After 0.6.1 the macOS jobs are four: ARM64
+with Python 3.10 and 3.14, macOS 15 on Intel with 3.12, macOS 26 on Intel with 3.14; the author runs 3.10 to 3.14 on a Mac before a
+release.
 
 ## Limits
 
