@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Roberto Locatelli
-"""rigorous_levels/scqubits_adapter.py — scqubits as an optional engine, with the convergence warning scqubits does not give.
+"""rigorous_levels/scqubits_adapter.py — scqubits as an optional engine, with a convergence check of the cut.
 
 scqubits (BSD-3, https://scqubits.readthedocs.io) diagonalizes the transmon on a charge basis truncated at the `ncut`
-chosen by the user; its documentation leaves the convergence check to the user. With ncut = 30 it is wrong without a
-warning beyond E_J/E_C ≈ 7700 (measured 2026-11-07). Here:
+chosen by the user; its documentation leaves the convergence check to the user. Here:
 
   - `available()`: lazy import; if scqubits is missing it says so, and every computation raises `ScqubitsMissing`
     with the reason.

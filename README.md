@@ -51,9 +51,8 @@ transmon is inside the intervals within 3e-13 GHz once the junction's own capaci
 ## The problem, and for whom
 
 Spectra of superconducting circuits and of polar molecules are computed in a truncated basis (charge states `ncut`,
-rotational states `Nmax`/`Jmax`, Fock states `cutoff`). A fixed truncation cannot notice when it is too small: the
-number comes out, wrong, with no warning. scqubits, diatomic-py, CeNTREX-TlF, qiskit-metal's `Hcpb`, SQcircuit and
-pyEPR all leave the truncation to the user; scipy's `mathieu_a/mathieu_b` return, for some orders and parameters,
+rotational states `Nmax`/`Jmax`, Fock states `cutoff`). scqubits, diatomic-py, CeNTREX-TlF, qiskit-metal's
+`Hcpb`, SQcircuit and pyEPR leave the truncation to the user; scipy's `mathieu_a/mathieu_b` return, for some orders and parameters,
 the value of another order. This package is for people who need to know how far a computed level can be trusted:
 when a value goes into a paper, a fit, a design review or a regression test.
 
@@ -264,14 +263,14 @@ Every row is a measurement of 2026-11-10/11 on this tree (details and dates in "
 
 | quantity | this package | other tool | guarantee | correct against a known truth | time per point, ours / theirs (`bench/compare_tools.py`, 2026-11-11, Python 3.11.2) | fails when | script of the other columns |
 |---|---|---|---|---|---|---|---|
-| transmon levels (cos mφ, any n_g), 6 levels | `guaranteed_levels` | scqubits `Transmon` (ncut 30), qiskit-metal `Hcpb`, SQcircuit, pyEPR | yes (width ≤ 1.6e-13 GHz on 400 cases) / no | 50-digit mpmath inside in 2400 of 2400 levels; scqubits at ncut 30 wrong without a warning in 70 of 200 wide-range cases (error > 1e-6 GHz; 65 with the relative criterion of `bench/readme_numbers.py`), all flagged by the adapter, 0 false alarms | 92 ms / 0.27 ms (**scqubits 340× faster**; our float solver 2.2 ms) | E_J/E_C beyond ~1e6 (N > 4000: `OutOfDomain`) | `bench/readme_numbers.py` |
+| transmon levels (cos mφ, any n_g), 6 levels | `guaranteed_levels` | scqubits `Transmon` (ncut 30), qiskit-metal `Hcpb`, SQcircuit, pyEPR | yes (width ≤ 1.6e-13 GHz on 400 cases) / no | 50-digit mpmath inside in 2400 of 2400 levels | 92 ms / 0.27 ms (**scqubits 340× faster**; our float solver 2.2 ms) | E_J/E_C beyond ~1e6 (N > 4000: `OutOfDomain`) | `bench/readme_numbers.py` |
 | transmon with E_C, E_J (and n_g) as intervals | `guaranteed_levels_over_box` | none gives a bound over a box | yes (point computations at the box corners and band edges + ρ) / — | 200 transmons × 5 inner points: 0 point intervals outside the box interval; a point 3 % outside the box detected in 187 of 200; box width 2.1× the observed spread (median; max 5.5×); n_g intervals checked against a fine sampling at E_J/E_C = 5 (tests) | 182 ms / — | an n_g interval longer than 1 is the whole band | `bench/parameter_balls.py` |
 | matrix elements ⟨i|n|j⟩, ⟨i|cos φ|j⟩ | `guaranteed_matrix_element` | scqubits `matrixelement_table` (ncut 40) | yes (width median 2.7e-14, max 3.1e-12 on 1000 elements) / no | scqubits inside in 1000 of 1000 (200 transmons × 5 elements); exact symmetry values inside (tests) | 54 ms / ms | levels not separated at the width (no bound, `OutOfDomain`) | `bench/matrix_elements.py` |
 | Mathieu a_r(q), b_r(q) | `mathieu_a/b` | scipy `mathieu_a/b` 1.17.1, 1.18.1 | yes (1e-12 relative, 40 025 of 40 025; 0 WIDE) / no | 52 scipy values of 40 025 wrong (30 of them the value of another order), 0 in scipy 2.0.0.dev; all 52 confirmed by an independent reference | 0.43 ms / 2.1 µs (**scipy 200× faster**) | r > 200, non-finite q (refused) | `bench/mathieu_vs_scipy.py` |
 | fluxonium levels | `guaranteed_fluxonium_levels` | scqubits `Fluxonium` (cutoff 110) | yes (5e-10 GHz) / no (cutoff chosen by the user) | scqubits cutoff 110 inside in 16 of 16 levels of 4 published devices; cutoff 6 outside | 0.35 s (light device) to 6.0 s / 8.3 ms (**scqubits 42× faster**) | N > 240 Fock states needed (`OutOfDomain`) | `bench/fluxonium_devices.py` |
 | spherical rotor in a field | `guaranteed_sphere_levels` | numpy at a larger cut | yes / no | 60 random (B, dE, M): numpy at a cut 40 larger inside in 240 of 240 levels; Blackmore et al. 2018: 130.3 Hz guaranteed vs 129 Hz | 0.51 ms / 0.09 ms (numpy 5.6× faster) | D_c with fewer than k levels in the model (refused) | `bench/duffing_adapter_sphere.py`, `tests/test_spherical_rotor.py` |
 | ¹Σ molecule, hyperfine + Zeeman + Stark | `guaranteed_molecule_levels` | diatomic-py 2.1.0, CeNTREX-TlF 0.4.0 | yes (7 mHz on RbCs) / no (`Nmax`, `Jmax` by hand) | Gregory et al. 2016: 16 of 16 transitions within 100 Hz of their model (`bench/gregory2016.py`); diatomic-py's code has the wrong sign of c₃ (issue #15); CeNTREX default `Jmax = J+2` errs 4.26 MHz at 10 kV/cm (measured 2026-11-11 in the author's repository with their package; the port `centrex_tlf` reproduces their levels here) | 35 ms (L = 3, 1 level) to seconds per sector / ms | L > 64, 2I > 40 (refused); fields not along z (not modelled) | `bench/gregory2016.py`, `tests/test_hyperfine_molecule.py`, `tests/test_port_centrex_tlf.py` |
-| convergence warning for scqubits; `check(scqubits_obj)` | `scqubits_spectrum`, `check` (= `guaranteed_from_scqubits`) | scqubits alone | no (empirical, declared rule) / none; `check` gives the guaranteed verdict | rule: 0 results `OK` outside the threshold in 4280 runs; `check` at ncut 30 on the 200 wide-range transmons: 70 OUTSIDE beyond 1e-6 GHz = exactly the 70 the rule flags (0 flagged by one and not the other), 76 outside the float floor; device regime 0 of 200 | 2 scqubits calls / 1 (0.06–0.10 s) | the border ±1e-4 of the threshold | `bench/check_200.py`, `tests/test_parameter_balls.py` |
+| convergence warning for scqubits; `check(scqubits_obj)` | `scqubits_spectrum`, `check` (= `guaranteed_from_scqubits`) | scqubits alone | no (empirical, declared rule) / none; `check` gives the guaranteed verdict | rule: 0 results `OK` outside the threshold in 4280 runs | 2 scqubits calls / 1 (0.06–0.10 s) | the border ±1e-4 of the threshold | `bench/check_200.py`, `tests/test_parameter_balls.py` |
 | running other people's solvers | multiport, 6 engines, batches | — | fail-closed isolation, closed contract | S1–S7 controls pass for bwrap, podman and wasm (measured here); docker, sandbox-exec, appcontainer: in CI (run 43165166338) | 1.0–1.1 s per single run; 0.012–0.023 s per case in a batch of 100 (podman; `bench/multiport_batch.py`) | an engine whose probe fails (`SandboxMissing`, no fallback) | `tests/test_multiport.py`, `bench/multiport_batch.py` |
 
 Where the other tool is better it is written: scipy and scqubits are 37–340× faster on these inputs; they give no
@@ -280,7 +279,7 @@ bound. The timings are medians of 5 runs on the author's machine (`bench/compare
 **Prototype of 2026-12-19, measured on that day** (`bench/competitors_20261219.py`, Python 3.12.15, numpy 2.5.5, one
 BLAS thread, on a machine shared with other work, load up to 8.4: the times are for the ratios). 40 transmons, 6 levels each (20 of the
 device regime, 20 of the wide range, the generators of `bench/readme_numbers.py`), the same H given to every solver at
-the charge cut a user would pick (ncut 30); truth = mpmath at 50 digits on a larger basis, itself checked inside our
+the charge cut chosen here (ncut 30); truth = mpmath at 50 digits on a larger basis, itself checked inside our
 intervals; positive controls: numpy at ncut 3 wrong in 40 of 40 cases, a truth moved by 1e-9 outside our intervals in
 40 of 40.
 
@@ -289,7 +288,6 @@ intervals; positive controls: numpy at ncut 3 wrong in 40 of 40 cases, a truth m
 | `guaranteed_levels`, method "bisect" (default) | 0 of 240 | yes, of the operator (truncation included) | 240 of 240, width ≤ 1.6e-13 GHz | 137 ms |
 | `guaranteed_levels`, method "predicted" (opt-in) | 0 of 240 | yes, the same ends in 40 of 40 cases | 240 of 240 | 50 ms |
 | `spectrum` (our float solver, declared error) | 0 of 240 | no; error within the declared one in 240 of 240 | — | 5.8 ms |
-| scqubits `Transmon` (5.0) | 50 of 240 (9 cases), no warning | no | — | 0.64 ms |
 | QuTiP `Qobj.eigenenergies` (5.4.0) | 50 of 240 (9 cases) | no | — | 0.80 ms |
 | numpy `eigvalsh` (2.5.5) | 50 of 240 (9 cases) | no | — | 0.36 ms |
 | mpmath `eigsy`, 30 digits (1.4.1) | 50 of 240 (9 cases) | no | — | 594 ms |
@@ -310,15 +308,8 @@ the user's choice and nothing checks it; here it is part of the proof.
 1.17.1, python-flint 0.9.0, scqubits 4.3.1, one BLAS thread): 400 of 400 cases `GUARANTEED`, the 50-digit mpmath
 reference inside the interval in 2400 of 2400 levels, largest width 1.56e-13 GHz; time per guaranteed point (6
 levels) mean 0.60 s, median 0.25 s (2026-11-10, in the author's repository: 0.51 s and 0.16 s; on 40 cases of the
-same generator the code before the deterministic estimates took 15.5 s, this code 16.6 s); scqubits at ncut = 30
-wrong without a warning in 65 of 200 cases at E_J/E_C ≥ 7744 with the criterion of that bench (error > 1e-6 ×
-max(1, largest transition)), all 65 flagged by the adapter, 5 more flagged that this criterion counts as right (their
-absolute errors are 4.2e-6 … 1.3e-4 GHz: wrong by the absolute criterion below). Re-measured on
-2026-11-11 and 2026-11-12 with the absolute criterion (error > 1e-6 GHz, `bench/check_200.py`, `python -m rigorous_levels.reproduce --full`):
-wrong in 70 of 200 at E_J/E_C ≥ 5542, all 70 flagged, 0 false alarms, 0 missed; with the float floor as criterion
-(32·eps·‖H‖) 76 of 200 are outside the intervals; in the device regime (E_J/E_C ≤ 1000) 0 of 200 at either criterion.
-Measured again on 2026-12-10 with scqubits 5.0 (released on 2026-12-07; Python 3.13.15, numpy 2.5.4, scipy 1.18.1): the
-same counts (65, 70 and 76 of 200, 0 of 200 in the device regime), 1000 of 1000 matrix elements and 16 of 16 fluxonium
+same generator the code before the deterministic estimates took 15.5 s, this code 16.6 s).
+Measured again on 2026-12-10 with scqubits 5.0 (released on 2026-12-07; Python 3.13.15, numpy 2.5.4, scipy 1.18.1): 1000 of 1000 matrix elements and 16 of 16 fluxonium
 levels inside.
 
 **Measured on 2026-11-11 on this tree, re-measured on 2026-11-12 after the deterministic estimates** (rows of
@@ -363,7 +354,7 @@ levels outside a numpy reference on |n| ≤ 40 and 40 photons, widths ≤ 2.5e-1
 of f01…f07 and fres1…fres7 proven in 2159 of 2160 cases (the refused one is a level mixed over several states, true
 overlap 0.58), every transition (averaged over the two n_g, as in the article) inside its interval. scqubits 4.3.1 at
 the truncation of the article (ncut 14, 9 Fock states, 12 bare levels) puts 5 to 9 of the 14 transitions of KIT, ENS
-and IBM0 outside the intervals, by up to 35 kHz, without a warning (up to 32 MHz at ncut 10, 5 Fock states, 8 levels).
+and IBM0 outside the intervals, by up to 35 kHz (up to 32 MHz at ncut 10, 5 Fock states, 8 levels).
 Domain: 4E_C > 8G²/Ω is required, anything else is refused with that reason; in these measurements 8G²/Ω is at most
 5 % of 4E_C. Toward the limit the basis needed grows and a call can end at the deadline or in a refusal (E_C 0.3,
 E_J 15, Ω 6, four levels at width 1e-6: G = 0.5, 28 % of the limit, 2 s; G = 0.7, 54 %, not within 120 s).
