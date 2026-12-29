@@ -32,6 +32,8 @@ class TestAliases(unittest.TestCase):
             self.assertIsInstance(r, RS.Rotor)
             r2 = RS.Rotore.transmon(0.3, 15.0, n_g=0.25)
             self.assertEqual(r2.cosines, r.cosines)
+        # numpy 2.2.6 with Accelerate (Python 3.10 on Apple M6) flags finite matrix products: numpy/numpy#29820
+        w = [x for x in w if not (x.category is RuntimeWarning and str(x.message).endswith("encountered in matmul"))]
         self.assertTrue(all(issubclass(x.category, DeprecationWarning) for x in w))
         self.assertGreaterEqual(len(w), 5)
 
