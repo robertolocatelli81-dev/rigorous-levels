@@ -9,6 +9,19 @@ release.
 
 ## Unreleased
 
+- **`guaranteed_levels(..., method="lehmann")`** (opt-in): two-sided bounds from float eigenvectors, exact Gram matrices and
+  one proven eigenvalue count (Lehmann 1949; `docs/PROOF.md`, "Bounds from trial vectors"). Same guarantee, truncation
+  included. On 200 transmons with E_J/E_C from 1 to 1e5: median 2.2 ms against 32 ms with "bisect", total 0.57 s against
+  11.4 s (`bench/speed_lehmann_20261229.py`). The default method, and with it every record, is unchanged.
+- **Two transmons coupled by g·n₁n₂** (`rigorous_levels.coupled_rotors`): `guaranteed_two_rotor_levels` and
+  `guaranteed_zz`, the static ZZ shift as an interval with its four labels proven; equal qubits, whose labels are not
+  defined, are refused. Domain g² < 64·E_C1·E_C2. Not covered: a fluxonium in the pair, three bodies, records of these results.
+- **`guaranteed_from_scqubits`** also takes a `TunableTransmon` and a two-body `HilbertSpace` (two transmons, or one and an
+  `Oscillator`) with one interaction of a closed list, recognised by the values of its operators; anything else is refused.
+  For the transmons it now uses "lehmann": the ends differ from those of 0.6.1, both enclose the levels, and may be
+  wider than those of 0.6.1 within the requested width.
+- `rigorous_levels.receipt verify --year` takes four ASCII digits only; 0.6.1 also took `+2036`, `2_036` and digits of other scripts.
+- `multiport.compare` and `assert_inside` accept the joint levels of a coupled system.
 - CI: four macOS jobs instead of eleven: ARM64 with Python 3.10 and 3.14, macOS 15 on Intel with 3.12, macOS 26 on Intel with 3.14; the author runs
   3.10 to 3.14 on a Mac before a release. Linux and Windows are unchanged.
 

@@ -69,11 +69,15 @@ guaranteed_levels, ...`; the Italian names of 0.2.0 are deprecated aliases that 
    **A transmon coupled to a resonator** (`guaranteed_coupled_levels`, `guaranteed_dressed_levels`, 0.4.0): the joint
    levels with the truncation of both the charge and the photon basis in the proof, and the level carrying a label
    (photons, j) only with a proof that the label is right, otherwise a `Refusal` with the reason.
-   **From the object you already have** (`guaranteed_from_scqubits`): a `scqubits.Transmon` or `Fluxonium` gives the
-   guaranteed intervals of its H and the verdict on its own levels at its own cutoff, in one line.
+   **Two transmons coupled by their charges** (`guaranteed_two_rotor_levels`, `guaranteed_zz`, unreleased): the joint
+   levels, and the static ZZ shift E₁₁ − E₁₀ − E₀₁ + E₀₀ as an interval, its four labels proven or refused.
+   **From the object you already have** (`guaranteed_from_scqubits`): a `scqubits.Transmon`, `TunableTransmon`,
+   `Fluxonium`, or a `HilbertSpace` of two transmons (g·n₁n₂) or of a transmon and an `Oscillator` (g·n(a + a†)), gives
+   the guaranteed intervals of its H and the verdict on its own levels at its own cutoffs, in one line. Any other
+   class or interaction is refused with the reason.
    **A record of the computation** (`rigorous_levels.record`, 0.5.0): any of the nine guaranteed computations (the
    functions named in this item with their default options: `mathieu_a/mathieu_b` under the one name `mathieu_value`,
-   `guaranteed_from_scqubits` excepted) as
+   `guaranteed_from_scqubits` and the two coupled transmons excepted) as
    a closed JSON record (inputs, version, enclosures) that `python -m rigorous_levels.record check` recomputes:
    `REPRODUCED`, `CONTRADICTED` (an enclosure disjoint from the recomputed one) or `NOT_REPRODUCED` with the reasons.
    The records go into a hash-chained ledger that [pq-scitt](https://github.com/robertolocatelli81-dev/pq-scitt)
@@ -148,6 +152,8 @@ max(|a|, 1) for Mathieu; absolute 1e-10 GHz for the fluxonium); `WIDE` means val
   3.14): `_round_dyadic` without a Fraction per step gives the results of 0.5.2 in 120 of 120, median 0.141 s against
   0.163 s, total 70.4 s against 76.2 s; the opt-in `method="predicted"` gives the same ends and `prec` in 120 of 120,
   median 0.065 s, but the same total (71.0 s): the slowest cases spend their time outside the bisection.
+  The opt-in `method="lehmann"` (2026-12-29, unreleased; one eigenvalue count in place of a bisection per level,
+  `docs/PROOF.md`) narrows it further: "Method lehmann" under "Measurements".
 - It is not an external validator. Nothing here is an accredited or
   third-party certification: "guaranteed" means "follows from the proof in `docs/PROOF.md`", nothing more.
 
@@ -210,6 +216,18 @@ More (shown as text, each one is exercised by the tests; runnable scripts in `ex
 from rigorous_levels import guaranteed_from_scqubits
 c = guaranteed_from_scqubits(scqubits.Transmon(EJ=15.0, EC=0.3, ng=0.25, ncut=30), 4)
 print(c.verdict.overall, c.intervals.transition(0, 1))                  # INSIDE; OUTSIDE at E_J/E_C = 2e4, ncut 30
+
+# a HilbertSpace: the truncation of ncut and of truncated_dim are both in the verdict
+q1 = scqubits.Transmon(EJ=15.0, EC=0.30, ng=0.0, ncut=30, truncated_dim=5)
+q2 = scqubits.Transmon(EJ=13.0, EC=0.28, ng=0.0, ncut=30, truncated_dim=5)
+hs = scqubits.HilbertSpace([q1, q2])
+hs.add_interaction(g=0.02, op1=q1.n_operator, op2=q2.n_operator)
+print(guaranteed_from_scqubits(hs, 6, 1e-9).verdict.overall)             # OUTSIDE: 5 levels per qubit are not enough
+
+# the static ZZ of the same two transmons, in GHz: [-3.0644207e-3, -3.0644186e-3]
+from rigorous_levels import guaranteed_zz
+z = guaranteed_zz(Rotor.transmon(0.30, 15.0), Rotor.transmon(0.28, 13.0), 0.02)
+print(float(z.low), float(z.high), z.levels[(1, 1)].index)
 
 # parameters with an uncertainty: E_C and E_J ± 1 %, levels guaranteed over the whole box
 from rigorous_levels import RotorBall, guaranteed_levels_over_box
@@ -328,7 +346,7 @@ Python 3.11.2 unless stated, one BLAS thread):
 | What | Result |
 |---|---|
 | Mathieu, r = 0…12, q = −400…400 step 0.5 | 40 025 values, 40 025 `GUARANTEED` (1e-12 relative), 0 `WIDE`; median 0.50 ms per value |
-| scipy `mathieu_a/b` against those intervals | 1.17.1 (3.11.2) and 1.18.1 (3.12.15): 52 wrong, identical lists, 30 equal to another order ≤ 12, all 52 confirmed wrong by an independent tridiagonal reference (K = 400); 2.0.0.dev0+git20261108.c9073e6 (3.13.15): 0 wrong; scipy median 3.3 µs per value (1.17.1, 1.18.1 re-measured on 2026-11-12; 2.0.0.dev on 2026-11-11) |
+| scipy `mathieu_a/b` against those intervals | 1.17.1 (3.11.2) and 1.18.1 (3.12.15): 52 wrong, identical lists, 30 equal to another order ≤ 12, all 52 confirmed wrong by an independent tridiagonal reference (K = 400); 2.0.0.dev0+git20261108.c9073e6 (3.13.15): 0 wrong; scipy median 3.3 µs per value (1.17.1, 1.18.1 re-measured on 2026-11-12; 2.0.0.dev on 2026-11-11). Repeated on 2026-12-29 (Python 3.14.11, macOS ARM64) with intervals recomputed there: 1.18.1 52 wrong, 2.0.0rc1 (of 2026-12-20) 0 wrong, on this grid |
 | fluxonium, 4 published parameter sets, 4 levels | all `GUARANTEED`, width 5e-10 GHz, N = 54…117, 0.34–6.0 s; scqubits 4.3.1 cutoff 110 inside 16 of 16 levels, cutoff 6 outside |
 | fluxonium vs measured lines (one-mode H, parameters as printed) | Zhang et al. 2021: f01 13.88 MHz guaranteed vs 14 MHz measured; Moskalenko et al. 2022 qubit A: 685.73 vs 688.22 MHz (f01), 1831.20 vs 1832 MHz (f12); shifts reported, not judged |
 | isolation engines, controls S1–S7 | bwrap 0.8.0, podman 4.3.1 (rootless, cgroups v1) and wasmtime 50.0.1 + CPython 3.15.2 WASI (a user-installed wasmtime, listed in `RIGOROUS_LEVELS_TRUSTED_ENGINES`): all S1–S7 pass (the control ports are pure Python; under WASI only the numpy solver ports cannot run, there is no numpy for WASI); docker, sandbox-exec, appcontainer: not measured locally; in CI run 43165166338 (2026-11-12) every S1–S7 test of docker (Linux x86-64 and ARM64), sandbox-exec (macOS, Python 3.12 and 3.14; the scqubits test skipped, scqubits is not installed there) and appcontainer (Windows, Python 3.12 and 3.14; its diatomic-py half skipped, not installed) passes |
@@ -368,6 +386,28 @@ Domain: 4E_C > 8G²/Ω is required, anything else is refused with that reason; i
 5 % of 4E_C. Toward the limit the basis needed grows and a call can end at the deadline or in a refusal (E_C 0.3,
 E_J 15, Ω 6, four levels at width 1e-6: G = 0.5, 28 % of the limit, 2 s; G = 0.7, 54 %, not within 120 s).
 
+**Method "lehmann", measured on 2026-12-29** (`bench/speed_lehmann_20261229.py`: one Mac mini M6, Python 3.14.11, numpy
+2.5.4, scqubits 5.0, other jobs running; times are for the ratios). 6 levels at width 1e-12, 200 seeded transmons per set;
+all 200 of each set `GUARANTEED` with the three methods, no pair of enclosures (bisect, lehmann) without a common point,
+and a shift of 1e-11 seen in 200 of 200:
+
+| set | bisect, median / total | predicted | lehmann | scqubits `Transmon`, ncut 30 |
+|---|---|---|---|---|
+| E_J/E_C 1 to 1e5 | 32.3 ms / 11.4 s | 19.4 ms / 11.1 s | 2.2 ms / 0.57 s | 0.20 ms / 0.041 s, a level off by more than 1e-6 GHz in 53 of 200 |
+| E_J/E_C 20 to 100 | 17.5 ms / 3.5 s | 8.5 ms / 1.8 s | 1.6 ms / 0.33 s | 0.15 ms / 0.032 s, 0 of 200 |
+
+A sweep of 1000 n_g takes 1.6 s with lehmann, 0.10 s with scqubits, which stays faster (11 times by the medians of both sets).
+`guaranteed_from_scqubits` uses this method for the transmons; it does not exist for the fluxonium, the sphere, the
+molecule and the resonator.
+
+**Truncation of a scqubits 5.0 `HilbertSpace`, measured on 2026-12-29** (`bench/coupled_rotors_20261229.py`, same machine),
+no warning in any case. Transmon (E_J 20, E_C 0.25) and 6 GHz oscillator, g = 0.12, 12 levels: with 4 photon states and 5
+qubit levels the worst level is outside its interval by 7.5 MHz, with 6 and 6 by 106 kHz, with 10 and 10 by 0.13 kHz, with
+20 and 16 all are inside. ZZ of the two transmons of the example above: guaranteed [−3064.4207, −3064.4186] kHz; scqubits
+is outside by 3.57 kHz with 3 levels per qubit, 1.21 kHz with 4, 0.027 kHz with 5, inside with 8. On 60 seeded pairs
+of transmons (E_C 0.15 to 0.35, E_J 8 to 25, |g| ≤ 0.05 GHz) 60 intervals, every one containing the float64 value of a larger
+basis, which moved by 1 kHz is outside in 60 of 60; median 0.17 s.
+
 ## Tests, reproduction, determinism
 
 `python -m unittest discover -s tests` against the installed package (`pip install .`; the test files import the
@@ -405,8 +445,8 @@ is run by `python check_tree.py`, so a number edited by hand fails the tree chec
 tree: fast set 9 of 9 PASS (the 2 slow claims print `[SLOW]` and run only with `--full`), `--full` 11 of 11,
 `--sabotage` 2 FAIL (a_0(1) and a_11(299), the latter returning scipy's wrong 232.195; exit 0).
 
-Determinism: the ends of every guaranteed interval depend only on the inputs, this code and python-flint, not on
-the CPU or the BLAS/LAPACK library (since 2026-11-12; `docs/PROOF.md`, "Where the float numbers enter"). The float
+Determinism: the ends of every guaranteed interval, `method="lehmann"` and the two coupled transmons excepted, depend
+only on the inputs, this code and python-flint, not on the CPU or the BLAS/LAPACK library (since 2026-11-12; `docs/PROOF.md`, "Where the float numbers enter"). The float
 estimates that choose where the exact counts are taken come from `rigorous_levels._deterministic` (bisection and Householder
 in Python floats, IEEE operations only, fixed order); before, they came from numpy/scipy and the published ends
 changed with the BLAS kernel (measured 2026-11-12 on commit f9867d8: three different hashes with
@@ -429,6 +469,10 @@ Python 3.12 and 3.14 (on f9867d8: 29 of 309 differed under Prescott). In CI run 
 (Accelerate), Windows and free-threaded 3.14t; the cross-kernel test ran on Linux x86-64, Windows and 3.14t and was
 skipped with its reason on ARM64 and macOS (no OpenBLAS dispatch there). Assumed, not tested: binary64
 round-to-nearest without flush-to-zero in the process.
+
+The two exceptions take their vectors from LAPACK: the ends are proven on every machine, but their being the same is only
+measured. On 2026-12-29 300 rotors and 25 pairs gave the same strings on Linux x86-64 (OpenBLAS default, Prescott and
+Nehalem kernels) and macOS ARM64; `guaranteed_from_scqubits` uses them, no record does.
 
 CI: the workflow of 0.3.0 (`.github/workflows/ci.yml`: Linux x86-64 3.10–3.14 with three stack sizes and the
 bwrap/podman/docker engines, Linux ARM64, macOS, Windows, free-threaded 3.14t): run 43177561844 on commit 22a5b37

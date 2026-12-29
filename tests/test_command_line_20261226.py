@@ -96,6 +96,11 @@ class TestClosedCommandLine(unittest.TestCase):
     def test_the_last_year_does_not_win(self):
         self.refused(receipt.main, ["verify", RECEIPT, "--year", "2036", "--year", "2026"], "--year given more than once")
 
+    def test_year_is_four_ascii_digits(self):
+        for text in (" 2036", "2036 ", "+2036", "2_036", "02036", "\u0662\u0660\u0663\u0666", "2036.0"):
+            with self.subTest(text=text):
+                self.refused(receipt.main, ["verify", RECEIPT, "--year", text], "--year")
+
     def test_keygen_wants_a_folder(self):
         """Refused before a key is made, so also without `cryptography`."""
         for folder in ("", "  "):

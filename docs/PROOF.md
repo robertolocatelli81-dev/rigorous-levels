@@ -88,7 +88,75 @@ a library loaded in the same process that turns on flush-to-zero would change su
 pinned version (another version may round a radius differently). Measured on 2026-11-12: README, "Tests,
 reproduction, determinism".
 
+The method "lehmann" (2026-12-29, opt-in) and the two coupled rotors take their float eigenvectors from LAPACK, so this
+argument does not cover them: every end is still proven, but nothing in the construction forbids another end on another
+machine. They were equal wherever they were compared (README, "Tests, reproduction, determinism").
+
+## Bounds from trial vectors and one count (method "lehmann", 2026-12-29)
+
+The steps (a)–(c) need 2k bisections. One count is enough, by the method of Lehmann (1949, 1950), known also as
+Lehmann–Maehly; what follows is self-contained. H is any operator of this file with a discrete spectrum, u₁…u_p are
+vectors of finite support (so H uᵢ is finite and exact, whatever the cut), and the Gram matrices are
+
+G = (⟨uᵢ, uⱼ⟩),  A₁ = (⟨uᵢ, H uⱼ⟩),  A₂ = (⟨H uᵢ, H uⱼ⟩),   neg(M) = number of negative eigenvalues of M.
+
+**The count.** For σ < L_out, step (b) gives H ≥ H_N′ ⊕ H_O′ with H_O′ ≥ L_out > σ, so #{λ(H) < σ} ≤ #{λ(H_N′) < σ}.
+One LDLᵀ of H_N′ − σ proves #{λ(H) < σ} ≤ p; if it gives more than p, the basis grows.
+
+**Upper bounds.** If neg(A₁ − xG) ≥ j + 1, the form of H − x is negative on a subspace of dimension j + 1 (a negative
+direction c of the matrix has Σ cᵢuᵢ ≠ 0, else its form would vanish), so λ_j(H) < x (min-max, Teschl Theorem 4.10).
+
+**Lower bounds.** Let x < σ and Q(x) = A₂ − (x + σ)A₁ + xσG, the matrix of the form q(u) = ⟨(H − x)u, (H − σ)u⟩ =
+Σ_l (λ_l − x)(λ_l − σ)|⟨v_l, u⟩|². Its terms are negative only for x < λ_l < σ. On a subspace of dimension r = neg(Q(x))
+where q < 0 the spectral projection onto (x, σ) is injective (q(u) ≥ 0 if the projection of u is 0), so H has at least r
+eigenvalues in (x, σ). At most p lie below σ, hence at most p − r are ≤ x: **if neg(Q(x)) ≥ p − j then λ_j(H) > x.**
+
+Nothing is asked of the u's: not orthogonal, not normalised, not close to eigenvectors, not independent. If they are
+within ε of eigenvectors, both bounds are within O(ε²) of the levels; if they are bad, neg falls short and the interval
+is wide or there is none (tests: noise, a level left out, repeated, random and zero vectors). There is no separate
+truncation error: A₁ and A₂ contain the components of H u outside the basis.
+
+**Arithmetic.** The u's are the float eigenvectors of H_N multiplied by 2⁶² and rounded to integers; H has dyadic entries,
+so G, A₁, A₂ are exact integers after scaling. neg of a p × p integer matrix is an LDLᵀ in Arb as in step (c). p ≥ k is
+chosen where the float spectrum has its widest gap among the next levels, σ in the middle of the gap; the tried x are
+the Rayleigh quotient ± width/4, then doubled distances, then a bisection with the same two tests.
+
+## Two coupled rotors (`rigorous_levels.coupled_rotors`, 2026-12-29)
+
+On ℓ²(ℤ²), H = D(n₁, n₂) + V₁ + V₂ with D = 4E_C1(n₁ − n_g1)² + 4E_C2(n₂ − n_g2)² + g n₁n₂ and V_i the cosines of φ_i. The
+coupling is diagonal. **Domain: g² < 64 E_C1E_C2**, that is, D positive definite in its quadratic part; then D → ∞, V is
+bounded, and H is self-adjoint with a discrete spectrum. Anything else is refused.
+
+**Outside the box** I = {|n₁| ≤ N₁, |n₂| ≤ N₂}. With a_i = 4E_Ci, for fixed n₁ the minimum of D over real n₂ is
+f₁(n₁) = a₁(n₁ − n_g1)² + g n₁n_g2 − g²n₁²/(4a₂), a convex parabola; if its vertex is within N₁ + 1 of 0 (checked in rationals)
+D ≥ o₁ := min f₁(±(N₁ + 1)) wherever |n₁| > N₁; o₂ likewise. A pair of sites that crosses the border does so along one
+axis only. Young with weight α_i on axis i, as in step (b), gives H ≥ H_I′ ⊕ H_O′. A site with |n₁| > N₁ has, for each
+harmonic of φ₁, at most one partner in I; its partners along axis 2 have the same n₁, so none is in I. With
+s_i = Σ_m |c_im|/2:
+
+H_O′ ≥ L_out := min( o₁ − s₁(1 + max(1, 1/α₁)) − 2s₂,  o₂ − s₂(1 + max(1, 1/α₂)) − 2s₁ ).
+
+If L_out > σ, one count on H_I′ (a band matrix) bounds #{λ(H) < σ}, and the previous section encloses the levels, with
+trial vectors from the float problem in the products of 18 bare levels per rotor.
+
+**The label (i, j) and ZZ.** As for the resonator: with ψ the trial vector of joint level ℓ, û_i, ŵ_j those of the bare
+rotors, all normalised, ‖b_i ⊗ b_j − û_i ⊗ ŵ_j‖ ≤ ‖b_i − û_i‖ + ‖b_j − ŵ_j‖ (unit vectors), so
+
+|⟨b_i ⊗ b_j, v_ℓ⟩| ≥ |⟨û_i ⊗ ŵ_j, ψ⟩| − e_i − e_j − e_ℓ > 1/√2
+
+proves that ℓ is the level overlapping b_i ⊗ b_j most, and that it is the only one; each e is residual over gap,
+s(1 + s²), the residual with the full H. ZZ = E₁₁ − E₁₀ − E₀₁ + E₀₀ is then the interval sum of four enclosed levels. A label
+that does not pass (equal qubits: overlap 1/√2) is refused with the reason.
+
+**A flux-tunable transmon** given as a scqubits object: E_J(Φ) = EJmax √(cos²πΦ + d² sin²πΦ) is enclosed in Arb, δ bounds
+its distance from the float E_J of scqubits, and the levels are computed for the float and widened by δ on both sides
+(‖cos φ‖ = 1, Weyl): they contain the levels of the exact E_J(Φ) and of the float one.
+
 ## Sources
+
+- Lower bounds from trial vectors: N. J. Lehmann, *Beiträge zur numerischen Lösung linearer Eigenwertprobleme* I, II,
+  Z. Angew. Math. Mech. 29 (1949) 341–356 and 30 (1950) 1–16. Not consulted: cited after T. Vejchodský,
+  arXiv:1602.08961 (references 27, 28), read on 2026-12-29.
 
 - G. Teschl, *Mathematical Methods in Quantum Mechanics*, 2nd ed., AMS GSM 157 (2014). Online version
   https://www.mat.univie.ac.at/~gerald/ftp/book-schroe/schroe.pdf (sha256

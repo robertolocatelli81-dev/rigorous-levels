@@ -294,6 +294,13 @@ def keygen(alg: str, folder: str) -> Tuple[str, str]:
     return path, kid
 
 
+def _year(text: str) -> int:
+    """Four ASCII digits: int() alone also takes " 2026", "+2026", "2_026" and the digits of other scripts."""
+    if len(text) != 4 or not (text.isascii() and text.isdigit()):
+        raise ValueError(text)
+    return int(text)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m rigorous_levels.receipt", description=__doc__.split("\n\n")[0],
                                  allow_abbrev=False)
@@ -308,7 +315,7 @@ def main(argv=None) -> int:
     v = sub.add_parser("verify", allow_abbrev=False)
     v.add_argument("receipt")
     v.add_argument("--trust", action=_More, metavar="KEY_ID")
-    v.add_argument("--year", type=int, action=_Once)
+    v.add_argument("--year", type=_year, action=_Once)
     v.add_argument("--recompute", action="store_true")
     a = ap.parse_args(argv)
     try:

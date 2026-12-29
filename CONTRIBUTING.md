@@ -29,7 +29,8 @@ pip install -r requirements/ci.txt && pip install --no-deps .
 cd tests && python -B -m unittest test_guaranteed_intervals test_rotor_spectrum test_scqubits_adapter test_readme_example \
     test_spherical_rotor test_hyperfine_molecule test_inputs_review test_duffing_vs_transmon test_mathieu test_fluxonium \
     test_multiport test_port_centrex_tlf test_parameter_balls test_matrix_elements test_cos4phi_origin test_examples test_generative_inputs test_deprecated_aliases \
-    test_spec_bounds test_determinism test_coupled_resonator test_bell_witness_exact && cd ..
+    test_spec_bounds test_determinism test_coupled_resonator test_bell_witness_exact \
+    test_lehmann_20261229 test_coupled_rotors test_from_scqubits_20261229 && cd ..
 git add -A                      # check_tree.py lists files with git (tracked + untracked, .gitignore respected)
 python check_tree.py --update   # needs gitleaks on PATH
 python check_tree.py --positive-control

@@ -384,7 +384,50 @@ def _refuse_overflow(fn):
     return wrapper
 
 
-METHODS = ("bisect", "predicted")
+METHODS = ("bisect", "predicted", "lehmann")
+
+
+def _lehmann_attempt(flint, r, N: int, k: int, width: Fraction, prec: int, deadline):
+    """METHOD "lehmann": (low, high, precision, α) at the cut N, or None (the basis must grow). One proven count on
+    H_N′ shows that at most p levels lie below σ; _lehmann.enclose does the rest with the full H on p trial vectors."""
+    from scipy.linalg import LinAlgError, eig_banded
+    from rigorous_levels import _lehmann as L
+    diag, bande = _matrix(r, N, None)
+    dim = len(diag)
+    if dim < k + 1:
+        return None
+    w = max((m for m in bande if m < dim), default=0)
+    A = np.zeros((w + 1, dim))
+    A[0] = [float(d) for d in diag]
+    for m, b in bande.items():
+        if m < dim:
+            A[m, :dim - m] = float(b)
+    try:
+        E, X = eig_banded(A, lower=True, select="i", select_range=(0, min(k + 3, dim) - 1))
+    except (LinAlgError, ValueError):                 # ValueError: an entry beyond float64
+        return None
+    p, sigma = L.choose_sigma(E, k)
+    halves = sum(abs(b) for b in bande.values())
+    margin = 4 * Fraction(r.E_C) * (N + 1 - abs(Fraction(r.n_g))) ** 2 - 2 * halves - sigma
+    if margin <= 0:
+        return None
+    alpha = _choose_alpha(halves, margin)
+    if alpha <= 0 or not _l_out(r, N, alpha) > sigma:
+        return None
+    c, used = _count_arb(flint, _matrix(r, N, alpha)[0], bande, {}, sigma, prec, deadline)
+    if not 0 <= c <= p:
+        return None
+    M = max(bande, default=0)                         # H maps the sites |n| ≤ N into |n| ≤ N + M
+    wide = _matrix(r, N + M, None)[0]
+    S = L.common_denominator([*wide, *bande.values()])
+    U = np.zeros((dim + 2 * M, p), dtype=object)
+    U[M:M + dim] = L.integers(X[:, :p])
+    HU = np.array([int(d * S) for d in wide], dtype=object)[:, None] * U
+    for m, b in bande.items():
+        HU[m:] += int(b * S) * U[:-m]
+        HU[:-m] += int(b * S) * U[m:]
+    ends = L.enclose(flint, U, HU, S, sigma, k, width, check=_deadline_check(deadline))
+    return None if ends is None else (*ends, used, alpha)
 
 
 @_refuse_overflow
@@ -393,6 +436,9 @@ def guaranteed_levels(r, k: int = 6, width: float = 1e-12, *, deadline: Optional
                       method: str = "bisect") -> Intervals:
     """First k levels of H as guaranteed intervals. `width` is the target width (GHz, or the unit of E_C);
     `deadline` is a time in seconds after which DeadlineExceeded is raised (cooperative check). `method`
+    "lehmann" (opt-in, 2026-12-29) takes float eigenvectors from LAPACK, proves one count and bounds every level from
+    the exact Gram matrices of the vectors (docs/PROOF.md, "Bounds from trial vectors"): the same guarantee, ends that
+    may differ between machines in the last digits; `max_width` is usually about half of `width`.
     "predicted" (opt-in, 2026-12-19) walks the bisection with the float estimates and proves only its ends: the
     same guarantee and, when the bisection meets no uncertain count, the same ends, with fewer counts; `prec` may be
     lower than with "bisect" (the default, whose results records compare)."""
@@ -404,6 +450,18 @@ def guaranteed_levels(r, k: int = 6, width: float = 1e-12, *, deadline: Optional
                                   method=method)
     finally:
         _ESTIMATE_DEADLINE.reset(tok)
+
+
+def _finish(low, high, width: Fraction, N: int, prec: int, alpha, t0: float) -> Intervals:
+    """The result of proven ends: decimal strings rounded outwards, and the fractions of those strings."""
+    if any(lo > hi for lo, hi in zip(low, high)):
+        raise RuntimeError("empty interval: violation of the theorem or a defect of this code")  # pragma: no cover
+    strings = tuple((_decimal(lo, False), _decimal(hi, True)) for lo, hi in zip(low, high))
+    bassi_s = tuple(Fraction(Decimal(s[0])) for s in strings)
+    alti_s = tuple(Fraction(Decimal(s[1])) for s in strings)
+    larg = max(h - l for l, h in zip(bassi_s, alti_s))
+    return Intervals(bassi_s, alti_s, strings, float(_decimal(larg, True)), GUARANTEED if larg <= width else WIDE,
+                     N, prec, float(alpha), time.perf_counter() - t0)
 
 
 def _guaranteed_levels(r, k, width, *, deadline, N_initial, N_limit, prec, method="bisect") -> Intervals:
@@ -440,6 +498,14 @@ def _guaranteed_levels(r, k, width, *, deadline, N_initial, N_limit, prec, metho
     while N <= N_limit:
         if deadline is not None and time.perf_counter() > deadline:
             raise DeadlineExceeded("deadline exceeded")
+        if method == "lehmann":
+            got = _lehmann_attempt(flint, r, N, k, obiettivo, prec, deadline)
+            if got is not None:
+                ultimo = _finish(got[0], got[1], obiettivo, N, got[2], got[3], t0)
+                if ultimo.state == GUARANTEED:
+                    return ultimo
+            N *= 2
+            continue
         diag_su, bande = _matrix(r, N, None)
         stime = _float_estimates(diag_su, bande, k)
         d_out = 4 * Fraction(r.E_C) * (N + 1 - absng) ** 2
@@ -467,16 +533,8 @@ def _guaranteed_levels(r, k, width, *, deadline, N_initial, N_limit, prec, metho
         if not L_out > alti_giu[-1]:
             N *= 2
             continue
-        if any(lo > hi for lo, hi in zip(low, high)):
-            raise RuntimeError("empty interval: violation of the theorem or a defect of this code")  # pragma: no cover
-        strings = tuple((_decimal(lo, False), _decimal(hi, True)) for lo, hi in zip(low, high))
-        bassi_s = tuple(Fraction(Decimal(s[0])) for s in strings)
-        alti_s = tuple(Fraction(Decimal(s[1])) for s in strings)
-        larg = max(h - l for l, h in zip(bassi_s, alti_s))
-        ultimo = Intervals(bassi_s, alti_s, strings, float(_decimal(larg, True)),
-                            GUARANTEED if larg <= obiettivo else WIDE, N, min(max(p1, p2), PREC_MAX), float(alpha),
-                            time.perf_counter() - t0)
-        if larg <= obiettivo or N * 2 > N_limit:
+        ultimo = _finish(low, high, obiettivo, N, min(max(p1, p2), PREC_MAX), alpha, t0)
+        if ultimo.state == GUARANTEED or N * 2 > N_limit:
             return ultimo
         N *= 2
     if ultimo is not None:
