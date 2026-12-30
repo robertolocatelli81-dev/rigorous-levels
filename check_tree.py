@@ -17,7 +17,7 @@ Fails (exit 1) with one reason per defect found:
 seven alterations (import of a module that is not allowed, unlisted file, deleted listed file, home-directory path, hidden
 folder under ~, fake secret, a README number edited by hand) makes it fail with the expected reason, and that --update makes an edited copy, and a copy
 with a file added and one deleted, pass again; and that the command line --update changes only the edited
-line, still fails on a defect left, and refuses an extra argument. For the kind "managed" it checks that an edited
+line, still fails on a defect left, refuses an extra argument, and does not read a listed file that became a link. For the kind "managed" it checks that an edited
 managed file passes (also after --update, which leaves its line as it is) and that a malformed or not allowed
 managed line fails.
 --update rewrites FILE_LIST.tsv: new sha256 for the listed files, unlisted files added with kind "new", entries of
@@ -29,6 +29,7 @@ import os
 import re
 import secrets
 import shutil
+import stat
 import string
 import subprocess
 import sys
@@ -60,7 +61,9 @@ REGOLE = [  # split in two pieces so that this file does not match itself
 
 
 def sha256(p):
-    with open(p, "rb") as f:
+    if not stat.S_ISREG(os.lstat(p).st_mode):   # a link to a device has no end and a FIFO blocks: neither is read
+        raise SystemExit(f"ERROR not a regular file: {p}")
+    with open(p, "rb") as f:   # classe-ok: C182 a regular file of the repository, looked at on the line above
         return hashlib.sha256(f.read()).hexdigest()
 
 
@@ -390,6 +393,9 @@ def controllo_positivo(radice):
         ("--update after an edit", ["--update"], lambda d: aggiungi(d, "README.md", "\nedited\n"), 0, 1),
         ("--update with a defect left", ["--update"], lambda d: aggiungi(d, "README.md", "\n/ho" + "me/alice/x\n"), 1, 1),
         ("--update with an extra argument", ["--update", "--update"], lambda d: None, 2, 0),
+        ("a listed file replaced by a link to the same bytes", [],
+         lambda d: (os.remove(os.path.join(d, "LICENSE")),
+                    os.symlink(os.path.join("src", "rigorous_levels", "_nucleo", "LICENSE"), os.path.join(d, "LICENSE"))), 1, 0),
     ]
     for nome, argv, altera, rc_atteso, righe_attese in casi_cli:
         d = copia()
