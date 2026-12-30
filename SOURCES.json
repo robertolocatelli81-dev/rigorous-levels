@@ -19,7 +19,7 @@
       "id": "omega-nucleo-comune",
       "kind": "github-release",
       "ref": "robertolocatelli81-dev/omega-nucleo-comune",
-      "pinned": "v0.10.0",
+      "pinned": "v0.11.0",
       "why": "the common core copied in src/rigorous_levels/_nucleo/"
     },
     {
