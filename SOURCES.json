@@ -26,7 +26,7 @@
       "id": "pq-scitt",
       "kind": "github-release",
       "ref": "robertolocatelli81-dev/pq-scitt",
-      "pinned": "v0.5.0",
+      "pinned": "v0.6.0",
       "why": "the ledger and signature checks of tests/test_record.py (requirements/ci.txt)"
     },
     {
