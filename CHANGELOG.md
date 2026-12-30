@@ -24,6 +24,7 @@ release.
 - `multiport.compare` and `assert_inside` accept the joint levels of a coupled system.
 - CI: four macOS jobs instead of eleven: ARM64 with Python 3.10 and 3.14, macOS 15 on Intel with 3.12, macOS 26 on Intel with 3.14; the author runs
   3.10 to 3.14 on a Mac before a release. Linux and Windows are unchanged.
+- **Common core copied**: omega-nucleo-comune 0.11.0 (tag `v0.11.0`, commit 22a86ad) in place of 0.10.0. This package calls none of what it adds.
 
 ## 0.6.1 — 2026-12-28
 

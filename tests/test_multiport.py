@@ -1218,7 +1218,7 @@ class TestPrefissoInterprete(unittest.TestCase):
             for n in ("libpython3.99.so.1.0", "libaltro.so", "README"):
                 open(os.path.join(d, "lib/c", n), "w").close()
             finto = os.path.join(d, "bin", "python3")
-            with open(finto, "w") as f:
+            with open(finto, "w", newline="\n") as f:
                 f.write("#!/bin/sh\necho '" + json.dumps([d, d + "/lib/a", d + "/lib/b", d + "/lib/c"]) + "'\n")
             os.chmod(finto, 0o755)
             self.assertEqual(set(isolation.interpreter_pieces(finto)),
@@ -1736,7 +1736,7 @@ class TestWasmHardLinkAndStderr20261120(unittest.TestCase):
             victim, reg, hl, sl, dst = (os.path.join(d, n) for n in ("victim", "reg", "hl", "sl", "dst"))
             with open(victim, "w") as f:
                 f.write("SECRET-OF-THE-USER\n")
-            with open(reg, "w") as f:
+            with open(reg, "w", newline="\n") as f:
                 f.write("true stderr\n")
             os.chmod(victim, 0o600)
             os.chmod(reg, 0o600)
@@ -1782,7 +1782,7 @@ class TestWasmHardLinkAndStderr20261120(unittest.TestCase):
                     got = read(reg)
                 self.assertTrue(got.startswith(note) and b"SECRET" not in got, got)
             os.unlink(reg)
-            with open(reg, "w") as f:
+            with open(reg, "w", newline="\n") as f:
                 f.write("true stderr\n")
 
             reg_id = (real_lstat(reg).st_dev, real_lstat(reg).st_ino)
