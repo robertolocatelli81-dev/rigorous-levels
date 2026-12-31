@@ -11,7 +11,7 @@ multiport ports (read on 2026-11-11): SQcircuit and pyEPR-quantum BSD, centrex-t
 
 From 0.6.0 (written as the prototype of 2026-12-19). Code of the same author copied into this package, Apache-2.0
 like it:
-- src/rigorous_levels/_nucleo/: the common core omega-nucleo-comune 0.11.0 (tag v0.11.0, commit 22a86ad; 0.10.0 in 0.6.1),
+- src/rigorous_levels/_nucleo/: the common core omega-nucleo-comune 0.11.1 (tag v0.11.0, commit 0eb237f; 0.10.0 in 0.6.1),
   copied unchanged by its nucleo_sync.py, with its own LICENSE, NOTICE and NUCLEO_MANIFEST.json (sha256 of each file).
 - src/rigorous_levels/_mldsa_verify.py: agent-payment-chain apc_mldsa.py at commit 55fee9a, unchanged (ML-DSA
   verification by the standard library, written from FIPS 204; checked there against NIST's ACVP vectors).
